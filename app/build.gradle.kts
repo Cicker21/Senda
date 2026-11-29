@@ -34,6 +34,10 @@ android {
     buildFeatures {
         compose = true
     }
+    androidResources {
+        // El callejero (assets/callejero.db) se guarda sin comprimir para poder copiarlo y medirlo
+        noCompress += "db"
+    }
 }
 
 dependencies {
