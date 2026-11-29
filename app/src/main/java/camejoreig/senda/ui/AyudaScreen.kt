@@ -51,10 +51,12 @@ import camejoreig.senda.datos.Ajustes
 import camejoreig.senda.datos.Icono
 import camejoreig.senda.datos.Direccion
 import camejoreig.senda.datos.Itinerario
+import camejoreig.senda.datos.Linea
 import camejoreig.senda.datos.Paso
 import camejoreig.senda.datos.Repositorio
 import camejoreig.senda.datos.Ruta
 import camejoreig.senda.datos.TamanoLetra
+import camejoreig.senda.datos.TipoPaso
 import camejoreig.senda.ui.theme.LocalExtra
 import camejoreig.senda.ui.theme.SendaTheme
 import java.util.UUID
@@ -70,7 +72,7 @@ import java.util.UUID
  *   - No se avanza hasta que la persona hace lo que se le pide.
  *
  * Prácticas:
- *   1. Hacer un viaje   -> viaje de prueba de 3 pasos, incluido "Me he perdido".
+ *   1. Hacer un viaje   -> viaje de prueba en la línea 1 (colores de cada paso), incluido "Me he perdido".
  *   2. Crear una ruta   -> elige origen y destino (calle o estación), ve el itinerario y decide si guardarla.
  *   3. Letra y colores  -> prueba tamaños y contraste; al final decide si guardarlos.
  */
@@ -220,10 +222,18 @@ private fun Felicitacion(texto: String) {
 // ---------------------------------------------------------------
 
 /** Ruta de prueba genérica (no es una ruta real de Metro). */
+// Viaje de prueba en la línea 1 (con su color oficial), para ver todos los tipos de paso
+private val LINEA_PRUEBA = Linea("1", 0xFF2DBEF0, 0xFFFFFFFF)
 private val PASOS_PRUEBA = listOf(
-    Paso("Camina hasta la entrada del Metro.", Icono.CAMINAR),
-    Paso("Pasa el torno con tu tarjeta.", Icono.TORNO),
-    Paso("Sube al tren y bájate en tu parada.", Icono.TREN),
+    Paso("Ve andando hasta la estación de Sol: unos 4 minutos.", Icono.CAMINAR),
+    Paso("Entra en la estación de Sol y pasa el torno con tu tarjeta.", Icono.TORNO, estacion = "Sol"),
+    Paso("Ve al andén de la línea 1, dirección Pinar de Chamartín.", Icono.ANDEN, tipo = TipoPaso.ANDEN, direccion = "Pinar de Chamartín", linea = LINEA_PRUEBA, estacion = "Sol"),
+    Paso("Sube al tren de la línea 1, dirección Pinar de Chamartín. Vas hasta Bilbao.", Icono.TREN, tipo = TipoPaso.SUBIR, direccion = "Pinar de Chamartín", linea = LINEA_PRUEBA, estacion = "Sol"),
+    Paso("Siguiente: Gran Vía. Sigue en el tren hasta Bilbao.", Icono.TREN, tipo = TipoPaso.PARADA, direccion = "Pinar de Chamartín", linea = LINEA_PRUEBA, estacion = "Gran Vía"),
+    Paso("Siguiente: Tribunal. Atento, después viene Bilbao: ahí te bajas.", Icono.TREN, tipo = TipoPaso.ATENTO, direccion = "Pinar de Chamartín", linea = LINEA_PRUEBA, estacion = "Tribunal"),
+    Paso("Siguiente: Bilbao. Prepárate, ahí te bajas.", Icono.TREN, tipo = TipoPaso.PROXIMA_BAJADA, direccion = "Pinar de Chamartín", linea = LINEA_PRUEBA, estacion = "Bilbao"),
+    Paso("Bájate en Bilbao.", Icono.SALIDA, tipo = TipoPaso.BAJAR, direccion = "Pinar de Chamartín", linea = LINEA_PRUEBA, estacion = "Bilbao"),
+    Paso("Sal de la estación de Bilbao.", Icono.SALIDA, estacion = "Bilbao"),
 )
 
 @Composable
@@ -246,6 +256,13 @@ private fun PracticaViaje(repo: Repositorio, voz: Voz, salir: () -> Unit) {
         tocaPerdido -> "Imagina que te has perdido. Toca el botón naranja «Me he perdido»."
         ultimo -> "Es el último paso. Toca «He llegado»."
         i == 0 -> "Mira el dibujo y lee la frase. Cuando lo hayas hecho, toca «Hecho»."
+        // En el Metro, el color del cartel dice qué hacer
+        PASOS_PRUEBA[i].tipo == TipoPaso.ANDEN -> "El borde tiene el color de tu línea. En el Metro, busca ese color y el cartel con la dirección: Pinar de Chamartín."
+        PASOS_PRUEBA[i].tipo == TipoPaso.SUBIR -> "Sube al tren de esa línea. Cuando estés dentro, toca el botón."
+        PASOS_PRUEBA[i].tipo == TipoPaso.PARADA -> "Aquí ves la siguiente parada. Sigue en el tren y toca el botón cuando el tren llegue a ella."
+        PASOS_PRUEBA[i].tipo == TipoPaso.ATENTO -> "El amarillo es un aviso: atento, tu parada es la de después."
+        PASOS_PRUEBA[i].tipo == TipoPaso.PROXIMA_BAJADA -> "El rojo es un aviso: prepárate, la siguiente es tu parada."
+        PASOS_PRUEBA[i].tipo == TipoPaso.BAJAR -> "Bájate del tren. Cuando estés fuera, toca el botón."
         else -> "Muy bien. Ahora toca «Hecho» para seguir."
     }
 
@@ -276,11 +293,12 @@ private fun PracticaViaje(repo: Repositorio, voz: Voz, salir: () -> Unit) {
                 // Versión simplificada de la pantalla de viaje
                 val paso = PASOS_PRUEBA[i]
                 Text("Paso ${i + 1} de ${PASOS_PRUEBA.size}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                CartelPaso(paso)
                 VisualPaso(paso, tamano = 100.dp, modifier = Modifier.fillMaxWidth())
                 Text(paso.texto, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 // Solo funciona el botón que toca en cada momento (el resaltado)
                 BotonGrande(
-                    texto = if (ultimo) "He llegado ✓" else "Hecho ✓",
+                    texto = textoHecho(paso, ultimo),
                     onClick = {
                         if (!tocaPerdido) {
                             if (ultimo) terminado = true else i++
