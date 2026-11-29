@@ -152,6 +152,7 @@ class Repositorio(private val ctx: Context) {
         .put("nombre", r.nombre)
         .apply { r.origen?.let { put("origen", direccionAJson(it)) } }
         .apply { r.destino?.let { put("destino", direccionAJson(it)) } }
+        .apply { r.icono?.let { put("icono", it.name) } }
         .put("pasos", JSONArray(r.pasos.map { p ->
             JSONObject().put("texto", p.texto).put("icono", p.icono.name).apply {
                 p.foto?.let { put("foto", it) }
@@ -186,6 +187,7 @@ class Repositorio(private val ctx: Context) {
             nombre = o.getString("nombre"),
             origen = direccionDesdeJson(o.optJSONObject("origen")),
             destino = direccionDesdeJson(o.optJSONObject("destino")),
+            icono = if (o.has("icono")) runCatching { IconoRuta.valueOf(o.getString("icono")) }.getOrNull() else null,
             pasos = (0 until pasos.length()).map { i ->
                 val p = pasos.getJSONObject(i)
                 Paso(

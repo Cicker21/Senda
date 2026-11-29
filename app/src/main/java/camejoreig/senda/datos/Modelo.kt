@@ -86,16 +86,51 @@ data class Direccion(
         }
 }
 
-/** Una ruta guardada, por ejemplo "De casa al trabajo". */
+/** Dibujos para reconocer cada ruta en el inicio (se eligen al guardarla). */
+enum class IconoRuta(val etiqueta: String) {
+    LUGAR("Un sitio"),
+    CASA("Casa"),
+    TRABAJO("Trabajo"),
+    ESTUDIOS("Estudios"),
+    MEDICO("Médico"),
+    COMPRAS("Compras"),
+    COMIDA("Comer"),
+    DEPORTE("Deporte"),
+    AMIGOS("Amigos y familia"),
+    OCIO("Ocio"),
+    METRO("Metro"),
+}
+
+/**
+ * Nombre corto de un sitio para el nombre de la ruta: sin "Calle" (ni "de", "de la"...),
+ * sin "Metro" y sin el número. "Calle de Claudio Coello, 12" -> "Claudio Coello"; "Metro Sol" -> "Sol".
+ * Otros tipos de vía se dejan, porque ayudan a reconocerla: "Avenida de América", "Plaza de España".
+ */
+val Direccion.nombreCorto: String
+    get() {
+        if (esEstacion) return nombre
+        val sinCalle = Regex("""^calle\s+(?:(?:de\s+la|de\s+las|de\s+los|del|de)\s+)?""", RegexOption.IGNORE_CASE)
+            .replace(nombre.trim(), "")
+        return sinCalle.ifBlank { nombre }.replaceFirstChar { it.uppercase() }
+    }
+
+/** Nombre que se propone para una ruta nueva: "Claudio Coello - Sol". */
+fun nombrePorDefecto(origen: Direccion, destino: Direccion) = "${origen.nombreCorto} - ${destino.nombreCorto}"
+
+/** Una ruta guardada, por ejemplo "Claudio Coello - Sol". */
 data class Ruta(
     val id: String,
     val nombre: String,
     val origen: Direccion? = null,
     val destino: Direccion? = null,
+    val icono: IconoRuta? = null, // null en rutas antiguas: se usa uno según el destino
     // Pasos del viaje. Se generan con el itinerario al guardar la ruta (ver Itinerario.kt).
     // En las rutas antiguas son los que se escribieron a mano: no se editan, pero se conservan.
     val pasos: List<Paso> = emptyList(),
 ) {
+    /** El icono elegido o, si no hay, uno que se propone según el destino. */
+    val iconoVisible: IconoRuta get() = icono ?: iconoPorDefecto(destino)
+
     /**
      * Pasos que se enseñan durante el viaje. Si la ruta no tiene pasos propios, se usan
      * dos pasos básicos con las direcciones, hasta que se generen a partir de los datos del Metro.
@@ -114,6 +149,9 @@ data class Ruta(
     fun pasosVisibles(verParadas: Boolean): List<IndexedValue<Paso>> =
         pasosViaje().withIndex().filter { verParadas || !it.value.tipo.esParadaIntermedia }
 }
+
+/** Icono que se propone para una ruta: el del Metro si se va a una estación; si no, uno genérico. */
+fun iconoPorDefecto(destino: Direccion?) = if (destino?.esEstacion == true) IconoRuta.METRO else IconoRuta.LUGAR
 
 /**
  * Posición del viaje dentro de los pasos visibles: el paso guardado o, si está oculto
