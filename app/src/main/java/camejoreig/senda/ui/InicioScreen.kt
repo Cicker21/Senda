@@ -1,6 +1,12 @@
 package camejoreig.senda.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.clip
+import camejoreig.senda.ui.theme.LocalExtra
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,8 +27,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import camejoreig.senda.datos.Ajustes
-import camejoreig.senda.datos.Icono
-import camejoreig.senda.datos.Paso
 import camejoreig.senda.datos.Repositorio
 import camejoreig.senda.datos.posicionDe
 
@@ -72,7 +76,16 @@ fun InicioScreen(
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     // El dibujo del último paso suele ser el destino (trabajo, casa...)
-                    VisualPaso(Paso("", r.pasosViaje().lastOrNull()?.icono ?: Icono.TRABAJO), tamano = 40.dp)
+                    // Dibujo elegido para la ruta (casa, trabajo, médico...)
+                    Box(
+                        Modifier.clip(RoundedCornerShape(20.dp)).background(LocalExtra.current.fondoIcono),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            r.iconoVisible.vector(), contentDescription = r.iconoVisible.etiqueta,
+                            tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(16.dp).size(40.dp),
+                        )
+                    }
                     Spacer(Modifier.size(16.dp))
                     Column {
                         Text(r.nombre, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)

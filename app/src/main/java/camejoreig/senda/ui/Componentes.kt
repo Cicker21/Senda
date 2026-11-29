@@ -18,7 +18,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.CreditCard
+import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.LocalHospital
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.TheaterComedy
 import androidx.compose.material.icons.filled.Stairs
 import androidx.compose.material.icons.filled.Subway
 import androidx.compose.material.icons.filled.Train
@@ -45,6 +53,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import camejoreig.senda.datos.Icono
+import camejoreig.senda.datos.IconoRuta
 import camejoreig.senda.datos.Paso
 import camejoreig.senda.ui.theme.LocalExtra
 
@@ -64,6 +73,21 @@ fun Icono.vector(): ImageVector = when (this) {
     Icono.SALIDA -> Icons.AutoMirrored.Filled.ExitToApp
     Icono.TRABAJO -> Icons.Filled.Work
     Icono.CASA -> Icons.Filled.Home
+}
+
+/** Dibujo de cada icono de ruta. */
+fun IconoRuta.vector(): ImageVector = when (this) {
+    IconoRuta.LUGAR -> Icons.Filled.Place
+    IconoRuta.CASA -> Icons.Filled.Home
+    IconoRuta.TRABAJO -> Icons.Filled.Work
+    IconoRuta.ESTUDIOS -> Icons.Filled.School
+    IconoRuta.MEDICO -> Icons.Filled.LocalHospital
+    IconoRuta.COMPRAS -> Icons.Filled.ShoppingCart
+    IconoRuta.COMIDA -> Icons.Filled.Restaurant
+    IconoRuta.DEPORTE -> Icons.Filled.FitnessCenter
+    IconoRuta.AMIGOS -> Icons.Filled.Group
+    IconoRuta.OCIO -> Icons.Filled.TheaterComedy
+    IconoRuta.METRO -> Icons.Filled.Subway
 }
 
 /** Botón principal grande (mínimo 64 dp de alto). */

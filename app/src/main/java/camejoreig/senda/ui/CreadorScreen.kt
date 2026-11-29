@@ -1,6 +1,11 @@
 package camejoreig.senda.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import camejoreig.senda.datos.nombrePorDefecto
+import camejoreig.senda.datos.iconoPorDefecto
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -46,6 +51,8 @@ fun CreadorScreen(repo: Repositorio, editar: (ruta: Ruta, esNueva: Boolean) -> U
         repo.rutas.forEach { r ->
             Tarjeta {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(r.iconoVisible.vector(), contentDescription = r.iconoVisible.etiqueta, modifier = Modifier.size(36.dp))
+                    Spacer(Modifier.size(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(r.nombre, style = MaterialTheme.typography.titleLarge)
                         Text(r.resumen(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -79,7 +86,8 @@ private enum class Campo { ORIGEN, DESTINO }
  * Editor de una ruta. Solo se piden dos cosas, una detrás de otra:
  *   1. desde dónde sales   2. a dónde vas
  * Con las dos, se pasa a otra ventana con el ITINERARIO completo (estaciones, líneas y
- * transbordos), y desde ahí se guarda. El nombre de la ruta se pone solo ("A Metro Sol").
+ * transbordos), y desde ahí se guarda. Después de guardarla se puede cambiar el nombre
+ * (por defecto "Claudio Coello - Sol") y elegir un dibujo.
  * Los cambios se hacen sobre una copia y solo se guardan al pulsar "Guardar ruta".
  */
 @Composable
@@ -97,8 +105,15 @@ fun EditorRutaScreen(repo: Repositorio, original: Ruta, esNueva: Boolean, cerrar
         )
     }
     var aviso by remember { mutableStateOf("") }
+    // Ruta ya guardada: se pasa a la ventana de nombre y dibujo
+    var guardada by remember { mutableStateOf<Ruta?>(null) }
     val o = origen
     val d = destino
+
+    guardada?.let { r ->
+        PantallaPersonalizar(repo, r, cerrar)
+        return
+    }
 
     // Cada ventana empieza arriba del todo
     val scroll = remember(editando) { ScrollState(0) }
@@ -150,6 +165,7 @@ fun EditorRutaScreen(repo: Repositorio, original: Ruta, esNueva: Boolean, cerrar
             else -> PantallaItinerario(repo, original, esNueva, o, d,
                 cambiarOrigen = { editando = Campo.ORIGEN },
                 cambiarDestino = { editando = Campo.DESTINO },
+                guardado = { guardada = it },
                 cerrar = cerrar,
             )
         }
@@ -160,7 +176,7 @@ fun EditorRutaScreen(repo: Repositorio, original: Ruta, esNueva: Boolean, cerrar
 @Composable
 private fun PantallaItinerario(
     repo: Repositorio, original: Ruta, esNueva: Boolean, origen: Direccion, destino: Direccion,
-    cambiarOrigen: () -> Unit, cambiarDestino: () -> Unit, cerrar: () -> Unit,
+    cambiarOrigen: () -> Unit, cambiarDestino: () -> Unit, guardado: (Ruta) -> Unit, cerrar: () -> Unit,
 ) {
     var confirmarBorrado by remember { mutableStateOf(false) }
     when (val estado = rememberItinerario(repo.callejero, origen, destino)) {
@@ -176,10 +192,15 @@ private fun PantallaItinerario(
         is EstadoItinerario.Listo -> {
             VistaItinerario(estado.itinerario)
             BotonGrande("Guardar ruta", {
-                // El nombre se pone solo; si es una ruta que ya existía y no cambia la llegada, se mantiene
-                val nombre = if (esNueva || original.destino != destino || original.nombre.isBlank()) "A ${destino.titulo}" else original.nombre
-                repo.guardarRuta(original.copy(nombre = nombre, origen = origen, destino = destino, pasos = estado.itinerario.pasos()))
-                cerrar()
+                // Nombre por defecto ("Claudio Coello - Sol"); si la ruta ya existía con los mismos sitios, se mantiene el suyo
+                val mismosSitios = !esNueva && original.origen == origen && original.destino == destino && original.nombre.isNotBlank()
+                val ruta = original.copy(
+                    nombre = if (mismosSitios) original.nombre else nombrePorDefecto(origen, destino),
+                    origen = origen, destino = destino, pasos = estado.itinerario.pasos(),
+                    icono = original.icono ?: iconoPorDefecto(destino),
+                )
+                repo.guardarRuta(ruta)
+                guardado(ruta)
             }, fondo = LocalExtra.current.ok, letra = LocalExtra.current.okTexto)
         }
     }
@@ -200,5 +221,27 @@ private fun PantallaItinerario(
                 color = MaterialTheme.colorScheme.error,
             )
         }
+    }
+}
+
+/**
+ * Después de guardar: elegir otro nombre y un dibujo para la ruta.
+ * La ruta ya está guardada; aquí solo se cambian el nombre y el dibujo al tocar "Listo".
+ */
+@Composable
+private fun PantallaPersonalizar(repo: Repositorio, ruta: Ruta, cerrar: () -> Unit) {
+    var nombre by remember { mutableStateOf(ruta.nombre) }
+    var icono by remember { mutableStateOf(ruta.iconoVisible) }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text("¡Ruta guardada!", style = MaterialTheme.typography.headlineMedium)
+        Text(ruta.resumen(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        PersonalizarRuta(nombre, { nombre = it }, icono, { icono = it })
+        BotonGrande("Listo", {
+            val o = ruta.origen
+            val d = ruta.destino
+            val porDefecto = if (o != null && d != null) nombrePorDefecto(o, d) else ruta.nombre
+            repo.guardarRuta(ruta.copy(nombre = nombre.trim().ifBlank { porDefecto }, icono = icono))
+            cerrar()
+        }, fondo = LocalExtra.current.ok, letra = LocalExtra.current.okTexto)
     }
 }
