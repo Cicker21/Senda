@@ -50,7 +50,10 @@ import camejoreig.senda.Voz
 import camejoreig.senda.datos.Ajustes
 import camejoreig.senda.datos.Icono
 import camejoreig.senda.datos.Direccion
+import camejoreig.senda.datos.IconoRuta
 import camejoreig.senda.datos.Itinerario
+import camejoreig.senda.datos.iconoPorDefecto
+import camejoreig.senda.datos.nombrePorDefecto
 import camejoreig.senda.datos.Linea
 import camejoreig.senda.datos.Paso
 import camejoreig.senda.datos.Repositorio
@@ -73,7 +76,7 @@ import java.util.UUID
  *
  * Prácticas:
  *   1. Hacer un viaje   -> viaje de prueba en la línea 1 (colores de cada paso), incluido "Me he perdido".
- *   2. Crear una ruta   -> elige origen y destino (calle o estación), ve el itinerario y decide si guardarla.
+ *   2. Crear una ruta   -> elige origen y destino (calle o estación), ve el itinerario, ponle nombre y dibujo.
  *   3. Letra y colores  -> prueba tamaños y contraste; al final decide si guardarlos.
  */
 
@@ -326,11 +329,13 @@ private fun PracticaViaje(repo: Repositorio, voz: Voz, salir: () -> Unit) {
 private fun PracticaCrearRuta(repo: Repositorio, voz: Voz, salir: () -> Unit) {
     val ajustes = repo.ajustes ?: Ajustes()
     val extra = LocalExtra.current
-    // Fases: 0 nueva ruta, 1 origen, 2 destino, 3 itinerario y guardar, 4 fin
+    // Fases: 0 nueva ruta, 1 origen, 2 destino, 3 itinerario y guardar, 4 nombre y dibujo, 5 fin
     var fase by remember { mutableIntStateOf(0) }
     var origen by remember { mutableStateOf<Direccion?>(null) }
     var destino by remember { mutableStateOf<Direccion?>(null) }
     var itinerario by remember { mutableStateOf<Itinerario?>(null) }
+    var nombre by remember { mutableStateOf("") }
+    var icono by remember { mutableStateOf(IconoRuta.LUGAR) }
     var aviso by remember { mutableStateOf("") }
 
     val instruccion = when (fase) {
@@ -338,6 +343,7 @@ private fun PracticaCrearRuta(repo: Repositorio, voz: Voz, salir: () -> Unit) {
         1 -> "Escribe desde dónde sales: una calle o una estación de Metro. Si es una calle, toca tu calle y escribe el número."
         2 -> "Ahora escribe a dónde vas: una calle o una estación de Metro."
         3 -> "Este es tu camino: qué estación, qué línea y dónde bajarte. Míralo y toca «Guardar ruta»."
+        4 -> "Puedes cambiar el nombre de la ruta y elegir un dibujo para reconocerla. Después toca «Listo»."
         else -> "Has terminado la práctica."
     }
 
@@ -374,18 +380,29 @@ private fun PracticaCrearRuta(repo: Repositorio, voz: Voz, salir: () -> Unit) {
                 }
                 is EstadoItinerario.Listo -> {
                     VistaItinerario(estado.itinerario)
-                    BotonGrande("Guardar ruta", { itinerario = estado.itinerario; fase = 4 }, Modifier.resaltado(), fondo = extra.ok, letra = extra.okTexto)
+                    BotonGrande("Guardar ruta", {
+                        itinerario = estado.itinerario
+                        nombre = nombrePorDefecto(o, d)
+                        icono = iconoPorDefecto(d)
+                        fase = 4
+                    }, Modifier.resaltado(), fondo = extra.ok, letra = extra.okTexto)
                 }
             }
+            fase == 4 -> {
+                PersonalizarRuta(nombre, { nombre = it }, icono, { icono = it }, Modifier.resaltado())
+                BotonGrande("Listo", {
+                    nombre = nombre.trim().ifBlank { nombrePorDefecto(o, d) }
+                    fase = 5
+                }, fondo = extra.ok, letra = extra.okTexto)
+            }
             else -> {
-                val nombre = "A ${d.titulo}"
                 Felicitacion("Has creado la ruta «$nombre».")
                 Text("¿Quieres quedártela en tus rutas?", style = MaterialTheme.typography.titleLarge)
                 BotonGrande("Sí, guardarla", {
                     repo.guardarRuta(
                         Ruta(
                             id = "r" + UUID.randomUUID(), nombre = nombre, origen = o, destino = d,
-                            pasos = itinerario?.pasos().orEmpty(),
+                            icono = icono, pasos = itinerario?.pasos().orEmpty(),
                         )
                     )
                     salir()
