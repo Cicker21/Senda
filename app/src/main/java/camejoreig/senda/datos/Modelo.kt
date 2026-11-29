@@ -18,19 +18,147 @@ enum class Icono(val etiqueta: String) {
     CASA("Casa"),
 }
 
+/**
+ * Qué tipo de paso es. Durante el viaje:
+ *   - ANDEN, SUBIR, PARADA, BAJAR, TRANSBORDO -> se marcan con el color de la línea (borde e insignia).
+ *   - Solo los AVISOS llevan el fondo de color:
+ *       ATENTO          -> amarillo: te bajas dentro de dos paradas
+ *       PROXIMA_BAJADA  -> rojo: la próxima parada es la tuya
+ */
+enum class TipoPaso {
+    NORMAL,         // andar, pasar el torno, salir... (y los pasos escritos a mano)
+    ANDEN,          // ir al andén de una línea
+    SUBIR,          // subirse al tren
+    PARADA,         // "Siguiente: Serrano": una estación en la que NO hay que bajarse
+    ATENTO,         // aviso amarillo: la próxima parada es la de antes de bajarse
+    PROXIMA_BAJADA, // aviso rojo: la próxima parada es en la que hay que bajarse
+    BAJAR,          // bajarse del tren
+    TRANSBORDO;     // cambiar de línea
+
+    /** Paradas que se ocultan con "solo transbordos". Los avisos (amarillo y rojo) se ven siempre. */
+    val esParadaIntermedia get() = this == PARADA
+
+    val esAviso get() = this == ATENTO || this == PROXIMA_BAJADA
+}
+
 /** Un paso de la ruta: una sola acción, explicada con una frase corta. */
 data class Paso(
     val texto: String,
     val icono: Icono = Icono.CAMINAR,
     val foto: String? = null, // ruta del archivo de la foto dentro de la app (o null si no hay)
+    val tipo: TipoPaso = TipoPaso.NORMAL,
+    val linea: Linea? = null,   // línea de Metro de este paso (para su color), si tiene
+    val estacion: String? = null, // estación de este paso; en las paradas, la próxima a la que llega el tren
+    val direccion: String? = null, // dirección del tren (lo que pone en el andén y en el tren): "Argüelles"
 )
 
-/** Una ruta guardada, por ejemplo "De casa al trabajo". */
+/**
+ * Un sitio real elegido siempre del callejero que va dentro de la app (ver Callejero.kt):
+ * una dirección (calle y número) o una estación de Metro / Metro Ligero.
+ * Nunca se escribe a mano, así que siempre existe.
+ */
+data class Direccion(
+    val nombre: String,    // "Calle de la Princesa" o, si es estación, "Sol"
+    val numero: Int,       // 0 en las estaciones
+    val municipio: String, // "Madrid"
+    val cp: String,
+    val lat: Double,
+    val lon: Double,
+    val lineas: List<String> = emptyList(), // solo estaciones: "1", "10", "R", "ML1"...
+) {
+    val esEstacion get() = lineas.isNotEmpty()
+
+    /** "Calle de la Princesa" o "Metro Sol" */
+    val titulo get() = if (esEstacion) "Metro $nombre" else nombre
+
+    /** "Calle de la Princesa, 3" o "Metro Sol" */
+    val corta get() = if (esEstacion) titulo else "$nombre, $numero"
+
+    /** "Calle de la Princesa, 3 · Madrid" o "Metro Sol · Madrid" */
+    val completa get() = "$corta · $municipio"
+
+    /** "Línea 6" o "Líneas 1, 2 y 3" */
+    val textoLineas: String
+        get() = when (lineas.size) {
+            0 -> ""
+            1 -> "Línea ${lineas[0]}"
+            else -> "Líneas ${lineas.dropLast(1).joinToString(", ")} y ${lineas.last()}"
+        }
+}
+
+/** Dibujos para reconocer cada ruta en el inicio (se eligen al guardarla). */
+enum class IconoRuta(val etiqueta: String) {
+    LUGAR("Un sitio"),
+    CASA("Casa"),
+    TRABAJO("Trabajo"),
+    ESTUDIOS("Estudios"),
+    MEDICO("Médico"),
+    COMPRAS("Compras"),
+    COMIDA("Comer"),
+    DEPORTE("Deporte"),
+    AMIGOS("Amigos y familia"),
+    OCIO("Ocio"),
+    METRO("Metro"),
+}
+
+/**
+ * Nombre corto de un sitio para el nombre de la ruta: sin "Calle" (ni "de", "de la"...),
+ * sin "Metro" y sin el número. "Calle de Claudio Coello, 12" -> "Claudio Coello"; "Metro Sol" -> "Sol".
+ * Otros tipos de vía se dejan, porque ayudan a reconocerla: "Avenida de América", "Plaza de España".
+ */
+val Direccion.nombreCorto: String
+    get() {
+        if (esEstacion) return nombre
+        val sinCalle = Regex("""^calle\s+(?:(?:de\s+la|de\s+las|de\s+los|del|de)\s+)?""", RegexOption.IGNORE_CASE)
+            .replace(nombre.trim(), "")
+        return sinCalle.ifBlank { nombre }.replaceFirstChar { it.uppercase() }
+    }
+
+/** Nombre que se propone para una ruta nueva: "Claudio Coello - Sol". */
+fun nombrePorDefecto(origen: Direccion, destino: Direccion) = "${origen.nombreCorto} - ${destino.nombreCorto}"
+
+/** Una ruta guardada, por ejemplo "Claudio Coello - Sol". */
 data class Ruta(
     val id: String,
     val nombre: String,
-    val pasos: List<Paso>,
-)
+    val origen: Direccion? = null,
+    val destino: Direccion? = null,
+    val icono: IconoRuta? = null, // null en rutas antiguas: se usa uno según el destino
+    // Pasos del viaje. Se generan con el itinerario al guardar la ruta (ver Itinerario.kt).
+    // En las rutas antiguas son los que se escribieron a mano: no se editan, pero se conservan.
+    val pasos: List<Paso> = emptyList(),
+) {
+    /** El icono elegido o, si no hay, uno que se propone según el destino. */
+    val iconoVisible: IconoRuta get() = icono ?: iconoPorDefecto(destino)
+
+    /**
+     * Pasos que se enseñan durante el viaje. Si la ruta no tiene pasos propios, se usan
+     * dos pasos básicos con las direcciones, hasta que se generen a partir de los datos del Metro.
+     */
+    fun pasosViaje(): List<Paso> = pasos.ifEmpty {
+        listOfNotNull(
+            origen?.let { Paso("Sales de ${it.corta}.", if (it.esEstacion) Icono.TREN else Icono.CASA) },
+            destino?.let { Paso("Vas a ${it.corta}.", if (it.esEstacion) Icono.TREN else Icono.TRABAJO) },
+        )
+    }
+
+    /**
+     * Pasos que se ven en el viaje según el ajuste [verParadas], con su posición en [pasosViaje].
+     * El viaje guarda la posición en la lista completa, así cambiar el ajuste no lo descoloca.
+     */
+    fun pasosVisibles(verParadas: Boolean): List<IndexedValue<Paso>> =
+        pasosViaje().withIndex().filter { verParadas || !it.value.tipo.esParadaIntermedia }
+}
+
+/** Icono que se propone para una ruta: el del Metro si se va a una estación; si no, uno genérico. */
+fun iconoPorDefecto(destino: Direccion?) = if (destino?.esEstacion == true) IconoRuta.METRO else IconoRuta.LUGAR
+
+/**
+ * Posición del viaje dentro de los pasos visibles: el paso guardado o, si está oculto
+ * (p. ej. una parada con "solo transbordos"), el siguiente que sí se ve.
+ */
+fun List<IndexedValue<Paso>>.posicionDe(paso: Int): Int =
+    indexOfFirst { it.index >= paso }.takeIf { it >= 0 } ?: lastIndex
 
 /** Viaje en curso: qué ruta y en qué paso va. Se guarda para retomarlo si se cierra la app. */
 data class Viaje(val rutaId: String, val paso: Int)
@@ -92,6 +220,7 @@ data class Ajustes(
     val altoContraste: Boolean = false,
     val dibujosGrandes: Boolean = false, // para quien se apoya más en imágenes que en texto
     val leerEnVozAlta: Boolean = false,  // lee cada paso automáticamente al aparecer
+    val verParadas: Boolean = true,      // true: cada parada es un paso; false: solo subir, bajar y transbordos
     val contacto: Contacto = Contacto(),
     val aperturaApoyo: AperturaApoyo = AperturaApoyo.DOS_SEGUNDOS, // solo se cambia en Ajustes
     val tema: TemaColor = TemaColor.MELOCOTON,

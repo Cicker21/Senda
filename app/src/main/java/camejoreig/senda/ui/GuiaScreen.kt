@@ -55,11 +55,11 @@ import camejoreig.senda.ui.theme.fondoIcono
  */
 
 /** Todas las preguntas, en el orden en que salen. */
-private enum class Pregunta { LETRA, CONTRASTE, COLORES, DIBUJOS, VOZ, CONTACTO }
+private enum class Pregunta { LETRA, CONTRASTE, COLORES, DIBUJOS, VOZ, PARADAS, CONTACTO }
 
 /** Preguntas de la guía, en orden. Lo demás (claro u oscuro, botón Apoyo) se cambia en Ajustes. */
 private val PREGUNTAS_GUIA = listOf(
-    Pregunta.LETRA, Pregunta.CONTRASTE, Pregunta.COLORES, Pregunta.DIBUJOS, Pregunta.VOZ, Pregunta.CONTACTO,
+    Pregunta.LETRA, Pregunta.CONTRASTE, Pregunta.COLORES, Pregunta.DIBUJOS, Pregunta.VOZ, Pregunta.PARADAS, Pregunta.CONTACTO,
 )
 
 
@@ -103,6 +103,7 @@ fun GuiaScreen(
                             Pregunta.COLORES -> PreguntaColores(borrador.tema) { borrador = borrador.copy(tema = it) }
                             Pregunta.DIBUJOS -> PreguntaDibujos(borrador.dibujosGrandes) { borrador = borrador.copy(dibujosGrandes = it) }
                             Pregunta.VOZ -> PreguntaVoz(borrador.leerEnVozAlta, voz) { borrador = borrador.copy(leerEnVozAlta = it) }
+                            Pregunta.PARADAS -> PreguntaParadas(borrador.verParadas) { borrador = borrador.copy(verParadas = it) }
                             Pregunta.CONTACTO -> PreguntaContacto(borrador.contacto) { borrador = borrador.copy(contacto = it) }
                         }
                     }
@@ -197,6 +198,23 @@ private fun PreguntaVoz(actual: Boolean, voz: Voz, elegir: (Boolean) -> Unit) {
             "Ahora mismo el móvil no tiene voz en español. Se puede instalar en los ajustes de Android (Texto a voz).",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+@Composable
+private fun PreguntaParadas(actual: Boolean, elegir: (Boolean) -> Unit) {
+    Text("Cuando vas en el tren, ¿qué quieres que te diga Senda?", style = MaterialTheme.typography.headlineSmall)
+    BotonOpcion(elegido = actual, onClick = { elegir(true) }, modifier = Modifier.fillMaxWidth()) {
+        Column {
+            Text("Cada parada", style = MaterialTheme.typography.labelLarge)
+            Text("Te aviso en todas las estaciones: sigue, prepárate, bájate.", style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+    BotonOpcion(elegido = !actual, onClick = { elegir(false) }, modifier = Modifier.fillMaxWidth()) {
+        Column {
+            Text("Solo subir, bajar y cambiar", style = MaterialTheme.typography.labelLarge)
+            Text("Solo te aviso dónde subir, dónde bajarte y dónde cambiar de línea.", style = MaterialTheme.typography.bodyMedium)
+        }
     }
 }
 

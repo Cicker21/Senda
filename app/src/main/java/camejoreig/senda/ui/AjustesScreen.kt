@@ -122,6 +122,20 @@ fun AjustesScreen(repo: Repositorio, voz: Voz, volver: () -> Unit) {
                 }
             }
 
+            TituloSeccion("En el tren")
+            Tarjeta {
+                Etiqueta("¿Qué quieres que te diga Senda?")
+                // true = cada parada; false = solo subir, bajar y cambiar (los avisos amarillo y rojo salen siempre)
+                Opciones(listOf(true, false), a.verParadas, porFila = 1, elegir = { cambiar(a.copy(verParadas = it)) }) { todas ->
+                    TextoOpcion(if (todas) "Cada parada" else "Solo subir, bajar y cambiar")
+                }
+                Text(
+                    "Los avisos de «Atento» y «Prepárate» antes de bajarte salen siempre.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
             TituloSeccion("Pantalla")
             Tarjeta {
                 Etiqueta("Colores")

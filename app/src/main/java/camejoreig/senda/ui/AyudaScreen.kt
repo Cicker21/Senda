@@ -12,9 +12,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,14 +34,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -57,11 +52,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import camejoreig.senda.Voz
 import camejoreig.senda.datos.Ajustes
+import camejoreig.senda.datos.Direccion
 import camejoreig.senda.datos.Icono
+import camejoreig.senda.datos.IconoRuta
+import camejoreig.senda.datos.Itinerario
+import camejoreig.senda.datos.Linea
 import camejoreig.senda.datos.Paso
 import camejoreig.senda.datos.Repositorio
 import camejoreig.senda.datos.Ruta
 import camejoreig.senda.datos.TamanoLetra
+import camejoreig.senda.datos.TipoPaso
+import camejoreig.senda.datos.iconoPorDefecto
+import camejoreig.senda.datos.nombrePorDefecto
 import camejoreig.senda.ui.theme.LocalExtra
 import camejoreig.senda.ui.theme.SendaTheme
 import java.util.UUID
@@ -77,9 +79,9 @@ import java.util.UUID
  *   - No se avanza hasta que la persona hace lo que se le pide.
  *
  * Prácticas:
- *   1. Hacer un viaje   -> viaje de prueba de 3 pasos, incluido "Me he perdido".
- *   2. Crear una ruta   -> abre «Apoyo» manteniendo pulsado y crea una ruta corta de 2 pasos;
- *                          al final decide si guardarla.
+ *   1. Hacer un viaje   -> viaje de prueba en la línea 1 (dirección, paradas y avisos), incluido "Me he perdido".
+ *   2. Crear una ruta   -> abre «Apoyo» manteniendo pulsado, elige origen y destino (calle o estación),
+ *                          ve el itinerario, ponle nombre y dibujo, y decide si guardarla.
  *   3. Letra y colores  -> abre «Apoyo» manteniendo pulsado y prueba tamaños y contraste;
  *                          al final decide si guardarlos.
  */
@@ -229,10 +231,18 @@ private fun Felicitacion(texto: String) {
 // ---------------------------------------------------------------
 
 /** Ruta de prueba genérica (no es una ruta real de Metro). */
+// Viaje de prueba en la línea 1 (con su color oficial), para ver todos los tipos de paso
+private val LINEA_PRUEBA = Linea("1", 0xFF2DBEF0, 0xFFFFFFFF)
 private val PASOS_PRUEBA = listOf(
-    Paso("Camina hasta la entrada del Metro.", Icono.CAMINAR),
-    Paso("Pasa el torno con tu tarjeta.", Icono.TORNO),
-    Paso("Sube al tren y bájate en tu parada.", Icono.TREN),
+    Paso("Ve andando hasta la estación de Sol: unos 4 minutos.", Icono.CAMINAR),
+    Paso("Entra en la estación de Sol y pasa el torno con tu tarjeta.", Icono.TORNO, estacion = "Sol"),
+    Paso("Ve al andén de la línea 1, dirección Pinar de Chamartín.", Icono.ANDEN, tipo = TipoPaso.ANDEN, direccion = "Pinar de Chamartín", linea = LINEA_PRUEBA, estacion = "Sol"),
+    Paso("Sube al tren de la línea 1, dirección Pinar de Chamartín. Vas hasta Bilbao.", Icono.TREN, tipo = TipoPaso.SUBIR, direccion = "Pinar de Chamartín", linea = LINEA_PRUEBA, estacion = "Sol"),
+    Paso("Siguiente: Gran Vía. Sigue en el tren hasta Bilbao.", Icono.TREN, tipo = TipoPaso.PARADA, direccion = "Pinar de Chamartín", linea = LINEA_PRUEBA, estacion = "Gran Vía"),
+    Paso("Siguiente: Tribunal. Atento, después viene Bilbao: ahí te bajas.", Icono.TREN, tipo = TipoPaso.ATENTO, direccion = "Pinar de Chamartín", linea = LINEA_PRUEBA, estacion = "Tribunal"),
+    Paso("Siguiente: Bilbao. Prepárate, ahí te bajas.", Icono.TREN, tipo = TipoPaso.PROXIMA_BAJADA, direccion = "Pinar de Chamartín", linea = LINEA_PRUEBA, estacion = "Bilbao"),
+    Paso("Bájate en Bilbao.", Icono.SALIDA, tipo = TipoPaso.BAJAR, direccion = "Pinar de Chamartín", linea = LINEA_PRUEBA, estacion = "Bilbao"),
+    Paso("Sal de la estación de Bilbao.", Icono.SALIDA, estacion = "Bilbao"),
 )
 
 @Composable
@@ -255,6 +265,13 @@ private fun PracticaViaje(repo: Repositorio, voz: Voz, salir: () -> Unit) {
         tocaPerdido -> "Imagina que te has perdido. Toca el botón naranja «Me he perdido»."
         ultimo -> "Es el último paso. Toca «He llegado»."
         i == 0 -> "Mira el dibujo y lee la frase. Cuando lo hayas hecho, toca «Hecho»."
+        // En el Metro, el color del cartel dice qué hacer
+        PASOS_PRUEBA[i].tipo == TipoPaso.ANDEN -> "El borde tiene el color de tu línea. En el Metro, busca ese color y el cartel con la dirección: Pinar de Chamartín."
+        PASOS_PRUEBA[i].tipo == TipoPaso.SUBIR -> "Sube al tren de esa línea. Cuando estés dentro, toca el botón."
+        PASOS_PRUEBA[i].tipo == TipoPaso.PARADA -> "Aquí ves la siguiente parada. Sigue en el tren y toca el botón cuando el tren llegue a ella."
+        PASOS_PRUEBA[i].tipo == TipoPaso.ATENTO -> "El amarillo es un aviso: atento, tu parada es la de después."
+        PASOS_PRUEBA[i].tipo == TipoPaso.PROXIMA_BAJADA -> "El rojo es un aviso: prepárate, la siguiente es tu parada."
+        PASOS_PRUEBA[i].tipo == TipoPaso.BAJAR -> "Bájate del tren. Cuando estés fuera, toca el botón."
         else -> "Muy bien. Ahora toca «Hecho» para seguir."
     }
 
@@ -285,11 +302,12 @@ private fun PracticaViaje(repo: Repositorio, voz: Voz, salir: () -> Unit) {
                 // Versión simplificada de la pantalla de viaje
                 val paso = PASOS_PRUEBA[i]
                 Text("Paso ${i + 1} de ${PASOS_PRUEBA.size}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                CartelPaso(paso)
                 VisualPaso(paso, tamano = 100.dp, modifier = Modifier.fillMaxWidth())
                 Text(paso.texto, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 // Solo funciona el botón que toca en cada momento (el resaltado)
                 BotonGrande(
-                    texto = if (ultimo) "He llegado ✓" else "Hecho ✓",
+                    texto = textoHecho(paso, ultimo),
                     onClick = {
                         if (!tocaPerdido) {
                             if (ultimo) terminado = true else i++
@@ -313,35 +331,30 @@ private fun PracticaViaje(repo: Repositorio, voz: Voz, salir: () -> Unit) {
 // Práctica 2: crear una ruta corta
 // ---------------------------------------------------------------
 
-private const val PASOS_RUTA_PRACTICA = 2
-
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PracticaCrearRuta(repo: Repositorio, voz: Voz, salir: () -> Unit) {
     val ajustes = repo.ajustes ?: Ajustes()
     val extra = LocalExtra.current
-    // Fases: 0 nueva ruta, 1 nombre, 2 texto del paso, 3 dibujo, 4 añadir otro paso, 5 guardar, 6 fin
+    // Fases: 0 nueva ruta, 1 origen, 2 destino, 3 itinerario y guardar, 4 nombre y dibujo, 5 fin
     var fase by remember { mutableIntStateOf(0) }
+    var origen by remember { mutableStateOf<Direccion?>(null) }
+    var destino by remember { mutableStateOf<Direccion?>(null) }
+    var itinerario by remember { mutableStateOf<Itinerario?>(null) }
     var nombre by remember { mutableStateOf("") }
-    var texto by remember { mutableStateOf("") }
-    var icono by remember { mutableStateOf<Icono?>(null) }
-    val pasos = remember { mutableStateListOf<Paso>() }
-    val numPaso = pasos.size + 1
+    var icono by remember { mutableStateOf(IconoRuta.LUGAR) }
     // Antes de crear: 0 abrir «Apoyo» manteniendo pulsado, 1 tocar «Crear o cambiar rutas», 2 hecho
     var entrada by remember { mutableIntStateOf(0) }
+    var aviso by remember { mutableStateOf("") }
 
-    val instruccion = when {
-        entrada == 0 -> "Vamos a crear una ruta corta, de $PASOS_RUTA_PRACTICA pasos. Primero ${comoAbrirApoyo(ajustes)}"
-        entrada == 1 -> "Muy bien. Ahora toca «Crear o cambiar rutas»."
-        else -> when (fase) {
+    val instruccion = if (entrada == 0) "Vamos a crear una ruta. Primero ${comoAbrirApoyo(ajustes)}"
+    else if (entrada == 1) "Muy bien. Ahora toca «Crear o cambiar rutas»."
+    else when (fase) {
         0 -> "Toca «+ Nueva ruta»."
-        1 -> "Escribe un nombre para la ruta. Por ejemplo: «A la panadería». Después toca «Siguiente»."
-        2 -> "Escribe el paso $numPaso con una frase corta. Después toca «Siguiente»."
-        3 -> "Elige un dibujo para el paso $numPaso."
-        4 -> "¡Bien! Ya tienes un paso. Toca «+ Añadir paso» para escribir el siguiente."
-        5 -> "Ya tienes $PASOS_RUTA_PRACTICA pasos. Toca «Guardar ruta»."
+        1 -> "Escribe desde dónde sales: una calle o una estación de Metro. Si es una calle, toca tu calle y escribe el número."
+        2 -> "Ahora escribe a dónde vas: una calle o una estación de Metro."
+        3 -> "Este es tu camino: qué estación, qué línea y dónde bajarte. Míralo y toca «Guardar ruta»."
+        4 -> "Puedes cambiar el nombre de la ruta y elegir un dibujo para reconocerla. Después toca «Listo»."
         else -> "Has terminado la práctica."
-        }
     }
 
     MarcoPractica("Crear una ruta", instruccion, voz, ajustes, salir) {
@@ -349,65 +362,63 @@ private fun PracticaCrearRuta(repo: Repositorio, voz: Voz, salir: () -> Unit) {
             EntradaApoyo(entrada, ajustes.aperturaApoyo.segundos, "Crear o cambiar rutas", Icons.Filled.Edit, avanzar = { entrada++ })
             return@MarcoPractica
         }
-        // Resumen de lo que ya se ha hecho (a partir de la fase 2)
-        if (fase in 2..5) {
-            Text("Ruta: ${nombre.trim()}", style = MaterialTheme.typography.titleLarge)
-            pasos.forEachIndexed { k, p ->
-                Tarjeta {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        VisualPaso(p, tamano = 36.dp)
-                        Spacer(Modifier.size(12.dp))
-                        Text("${k + 1}. ${p.texto}", modifier = Modifier.weight(1f))
-                    }
-                }
-            }
-        }
-        when (fase) {
-            0 -> BotonGrande("+ Nueva ruta", { fase = 1 }, Modifier.resaltado())
-            1 -> {
-                OutlinedTextField(
-                    nombre, { nombre = it }, label = { Text("Nombre de la ruta") },
-                    singleLine = true, modifier = Modifier.fillMaxWidth().resaltado(),
-                )
-                BotonGrande("Siguiente", { fase = 2 }, enabled = nombre.isNotBlank())
-            }
-            2 -> {
-                OutlinedTextField(
-                    texto, { texto = it }, label = { Text("Paso $numPaso") },
-                    placeholder = { Text(if (numPaso == 1) "Ej.: Sal de casa y gira a la derecha." else "Ej.: Entra en la tienda azul.") },
-                    minLines = 2, modifier = Modifier.fillMaxWidth().resaltado(),
-                )
-                BotonGrande("Siguiente", { fase = 3 }, enabled = texto.isNotBlank())
-            }
-            3 -> {
-                Text(texto.trim(), style = MaterialTheme.typography.bodyLarge)
-                FlowRow(
-                    Modifier.resaltado(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Icono.entries.forEach { ic ->
-                        BotonOpcion(
-                            elegido = icono == ic, onClick = { icono = ic },
-                            modifier = Modifier.size(72.dp), relleno = PaddingValues(0.dp),
-                        ) {
-                            Icon(ic.vector(), contentDescription = ic.etiqueta, modifier = Modifier.size(36.dp))
+        val o = origen
+        val d = destino
+        when {
+            fase == 0 -> BotonGrande("+ Nueva ruta", { fase = 1 }, Modifier.resaltado())
+            fase == 1 || o == null -> CampoDireccion(
+                repo.callejero, "Calle o estación de salida",
+                elegir = { origen = it; fase = 2 },
+                modifier = Modifier.resaltado(),
+            )
+            fase == 2 || d == null -> {
+                DireccionElegida("Sales de", o, cambiar = null)
+                CampoDireccion(
+                    repo.callejero, "Calle o estación de llegada",
+                    elegir = {
+                        if (it == origen) {
+                            aviso = "Esa es la salida. Elige otro sitio."
+                        } else {
+                            destino = it; aviso = ""; fase = 3
                         }
-                    }
-                }
-                BotonGrande("Siguiente", {
-                    pasos.add(Paso(texto.trim(), icono ?: Icono.CAMINAR))
-                    texto = ""; icono = null
-                    fase = if (pasos.size < PASOS_RUTA_PRACTICA) 4 else 5
-                }, enabled = icono != null)
+                    },
+                    modifier = Modifier.resaltado(),
+                )
+                if (aviso.isNotEmpty()) Text(aviso, color = MaterialTheme.colorScheme.error)
             }
-            4 -> BotonBorde("+ Añadir paso", { fase = 2 }, Modifier.fillMaxWidth().resaltado())
-            5 -> BotonGrande("Guardar ruta", { fase = 6 }, Modifier.resaltado(), fondo = extra.ok, letra = extra.okTexto)
+            fase == 3 -> when (val estado = rememberItinerario(repo.callejero, o, d)) {
+                EstadoItinerario.Calculando -> Text("Buscando el mejor camino…")
+                EstadoItinerario.SinCamino, EstadoItinerario.Error -> {
+                    Text("No se puede llegar en Metro a ese sitio.", color = MaterialTheme.colorScheme.error)
+                    BotonBorde("Elegir otra llegada", { fase = 2 }, Modifier.fillMaxWidth())
+                }
+                is EstadoItinerario.Listo -> {
+                    VistaItinerario(estado.itinerario)
+                    BotonGrande("Guardar ruta", {
+                        itinerario = estado.itinerario
+                        nombre = nombrePorDefecto(o, d)
+                        icono = iconoPorDefecto(d)
+                        fase = 4
+                    }, Modifier.resaltado(), fondo = extra.ok, letra = extra.okTexto)
+                }
+            }
+            fase == 4 -> {
+                PersonalizarRuta(nombre, { nombre = it }, icono, { icono = it }, Modifier.resaltado())
+                BotonGrande("Listo", {
+                    nombre = nombre.trim().ifBlank { nombrePorDefecto(o, d) }
+                    fase = 5
+                }, fondo = extra.ok, letra = extra.okTexto)
+            }
             else -> {
-                Felicitacion("Has creado la ruta «${nombre.trim()}» con ${pasos.size} pasos.")
+                Felicitacion("Has creado la ruta «$nombre».")
                 Text("¿Quieres quedártela en tus rutas?", style = MaterialTheme.typography.titleLarge)
                 BotonGrande("Sí, guardarla", {
-                    repo.guardarRuta(Ruta(id = "r" + UUID.randomUUID(), nombre = nombre.trim(), pasos = pasos.toList()))
+                    repo.guardarRuta(
+                        Ruta(
+                            id = "r" + UUID.randomUUID(), nombre = nombre, origen = o, destino = d,
+                            icono = icono, pasos = itinerario?.pasos().orEmpty(),
+                        )
+                    )
                     salir()
                 }, fondo = extra.ok, letra = extra.okTexto)
                 BotonBorde("No, era solo práctica", salir, Modifier.fillMaxWidth())

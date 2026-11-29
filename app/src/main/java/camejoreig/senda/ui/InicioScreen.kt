@@ -32,9 +32,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import camejoreig.senda.Voz
+import camejoreig.senda.datos.posicionDe
+import camejoreig.senda.ui.theme.LocalExtra
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.Box
 import camejoreig.senda.datos.Ajustes
-import camejoreig.senda.datos.Icono
-import camejoreig.senda.datos.Paso
 import camejoreig.senda.datos.Repositorio
 import kotlinx.coroutines.delay
 
@@ -102,7 +104,9 @@ fun InicioScreen(
             val v = repo.viaje
             val enCurso = v?.let { repo.ruta(it.rutaId) }
             if (v != null && enCurso != null) {
-                item { BotonGrande("Seguir con «${enCurso.nombre}» (paso ${v.paso + 1})", continuar) }
+                // Número del paso tal como se ve en el viaje (con el ajuste de paradas elegido)
+                val visibles = enCurso.pasosVisibles(ajustes.verParadas)
+                item { BotonGrande("Seguir con «${enCurso.nombre}» (paso ${visibles.posicionDe(v.paso) + 1})", continuar) }
             }
 
             if (repo.rutas.isEmpty()) {
@@ -126,12 +130,20 @@ fun InicioScreen(
                     border = BorderStroke(2.dp, MaterialTheme.colorScheme.outline),
                 ) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        // El dibujo del último paso suele ser el destino (trabajo, casa...)
-                        VisualPaso(Paso("", r.pasos.lastOrNull()?.icono ?: Icono.TRABAJO), tamano = 40.dp)
+                        // Dibujo elegido para la ruta (casa, trabajo, médico...)
+                        Box(
+                            Modifier.clip(RoundedCornerShape(20.dp)).background(LocalExtra.current.fondoIcono),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                r.iconoVisible.vector(), contentDescription = r.iconoVisible.etiqueta,
+                                tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(16.dp).size(40.dp),
+                            )
+                        }
                         Spacer(Modifier.size(16.dp))
                         Column {
                             Text(r.nombre, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
-                            Text("${r.pasos.size} pasos", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(r.resumen(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }

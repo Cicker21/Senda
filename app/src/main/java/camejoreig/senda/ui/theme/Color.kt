@@ -37,13 +37,20 @@ import camejoreig.senda.datos.TemaColor
  *   Botón «Me he perdido» (naranja): 5,1 en claro y 8,7 en oscuro.
  */
 
-/** Colores con significado propio: verde = avanzar, naranja = pedir ayuda (no rojo, para no asustar). */
+/**
+ * Colores con significado propio: verde = avanzar, naranja = pedir ayuda (no rojo, para no asustar).
+ * Avisos del viaje: amarillo = atento, tu parada es la de después; rojo = la siguiente es tu parada.
+ */
 data class ColoresExtra(
     val ok: Color,
     val okTexto: Color,
     val ayuda: Color,
     val ayudaTexto: Color,
     val fondoIcono: Color, // recuadro detrás de los dibujos: este sí cambia con el tema
+    val preparar: Color,
+    val prepararTexto: Color,
+    val bajar: Color,
+    val bajarTexto: Color,
 )
 
 // ---------- Temas claros ----------
@@ -180,10 +187,22 @@ fun fondoIcono(tema: TemaColor, oscuro: Boolean): Color = when (tema) {
 
 /** Verde y naranja fijos (iguales en todos los temas). El naranja claro se oscureció para llegar a 5,1 : 1. */
 fun coloresExtra(tema: TemaColor, oscuro: Boolean, contraste: Boolean): ColoresExtra = when {
-    oscuro && contraste -> ColoresExtra(Color(0xFF3DDC84), Color.Black, Color(0xFFFFA040), Color.Black, fondoIcono(tema, true))
-    contraste -> ColoresExtra(Color(0xFF00602F), Color.White, Color(0xFF8A3500), Color.White, fondoIcono(tema, false))
-    oscuro -> ColoresExtra(Color(0xFF2FA96A), Color(0xFF04140B), Color(0xFFFF9640), Color(0xFF1D0D00), fondoIcono(tema, true))
-    else -> ColoresExtra(Color(0xFF157A46), Color.White, Color(0xFFB35200), Color.White, fondoIcono(tema, false))
+    oscuro && contraste -> ColoresExtra(
+        Color(0xFF3DDC84), Color.Black, Color(0xFFFFA040), Color.Black, fondoIcono(tema, true),
+        preparar = Color(0xFFFFE14D), prepararTexto = Color.Black, bajar = Color(0xFFFF5A5A), bajarTexto = Color.Black,
+    )
+    contraste -> ColoresExtra(
+        Color(0xFF00602F), Color.White, Color(0xFF8A3500), Color.White, fondoIcono(tema, false),
+        preparar = Color(0xFFFFD000), prepararTexto = Color.Black, bajar = Color(0xFF9B0000), bajarTexto = Color.White,
+    )
+    oscuro -> ColoresExtra(
+        Color(0xFF2FA96A), Color(0xFF04140B), Color(0xFFFF9640), Color(0xFF1D0D00), fondoIcono(tema, true),
+        preparar = Color(0xFFFFD54F), prepararTexto = Color.Black, bajar = Color(0xFFFF6B6B), bajarTexto = Color(0xFF2A0000),
+    )
+    else -> ColoresExtra(
+        Color(0xFF157A46), Color.White, Color(0xFFB35200), Color.White, fondoIcono(tema, false),
+        preparar = Color(0xFFF2C200), prepararTexto = Color.Black, bajar = Color(0xFFC62828), bajarTexto = Color.White,
+    )
 }
 
 /** Valor inicial de LocalExtra (por si alguna pantalla se dibuja fuera de SendaTheme). */

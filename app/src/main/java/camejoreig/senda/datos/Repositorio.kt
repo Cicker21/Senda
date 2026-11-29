@@ -28,6 +28,9 @@ import java.util.UUID
 class Repositorio(private val ctx: Context) {
     private val archivo = File(ctx.filesDir, "datos.json")
 
+    /** Calles y portales para elegir las direcciones de las rutas (sin conexión). */
+    val callejero = Callejero(ctx)
+
     /** null = todavía no se ha hecho la guía (primera vez que se abre la app). */
     var ajustes by mutableStateOf<Ajustes?>(null)
         private set
@@ -129,6 +132,7 @@ class Repositorio(private val ctx: Context) {
         .put("altoContraste", a.altoContraste)
         .put("dibujosGrandes", a.dibujosGrandes)
         .put("leerEnVozAlta", a.leerEnVozAlta)
+        .put("verParadas", a.verParadas)
         .put("contacto", JSONObject().put("nombre", a.contacto.nombre).put("telefono", a.contacto.telefono))
         .put("aperturaApoyo", a.aperturaApoyo.name)
         .put("tema", a.tema.name)
@@ -143,6 +147,7 @@ class Repositorio(private val ctx: Context) {
             altoContraste = o.optBoolean("altoContraste"),
             dibujosGrandes = o.optBoolean("dibujosGrandes"),
             leerEnVozAlta = o.optBoolean("leerEnVozAlta"),
+            verParadas = o.optBoolean("verParadas", true),
             contacto = Contacto(c?.optString("nombre").orEmpty(), c?.optString("telefono").orEmpty()),
             // Los archivos guardados antes de existir esta opción no la tienen: se usan 2 segundos
             aperturaApoyo = runCatching { AperturaApoyo.valueOf(o.getString("aperturaApoyo")) }.getOrDefault(AperturaApoyo.DOS_SEGUNDOS),
@@ -157,21 +162,56 @@ class Repositorio(private val ctx: Context) {
     private fun rutaAJson(r: Ruta) = JSONObject()
         .put("id", r.id)
         .put("nombre", r.nombre)
+        .apply { r.origen?.let { put("origen", direccionAJson(it)) } }
+        .apply { r.destino?.let { put("destino", direccionAJson(it)) } }
+        .apply { r.icono?.let { put("icono", it.name) } }
         .put("pasos", JSONArray(r.pasos.map { p ->
-            JSONObject().put("texto", p.texto).put("icono", p.icono.name).apply { p.foto?.let { put("foto", it) } }
+            JSONObject().put("texto", p.texto).put("icono", p.icono.name).apply {
+                p.foto?.let { put("foto", it) }
+                if (p.tipo != TipoPaso.NORMAL) put("tipo", p.tipo.name)
+                p.linea?.let { put("linea", JSONObject().put("nombre", it.nombre).put("color", it.color).put("colorTexto", it.colorTexto)) }
+                p.estacion?.let { put("estacion", it) }
+                p.direccion?.let { put("direccion", it) }
+            }
         }))
 
+    private fun direccionAJson(d: Direccion) = JSONObject()
+        .put("nombre", d.nombre).put("numero", d.numero).put("municipio", d.municipio)
+        .put("cp", d.cp).put("lat", d.lat).put("lon", d.lon)
+        .apply { if (d.esEstacion) put("lineas", JSONArray(d.lineas)) }
+
+    /** Si la dirección guardada está incompleta o dañada, se ignora (null) en vez de perder toda la ruta. */
+    private fun direccionDesdeJson(o: JSONObject?): Direccion? = o?.let {
+        runCatching {
+            val lineas = it.optJSONArray("lineas")
+            Direccion(
+                nombre = it.getString("nombre"), numero = it.getInt("numero"), municipio = it.getString("municipio"),
+                cp = it.optString("cp"), lat = it.getDouble("lat"), lon = it.getDouble("lon"),
+                lineas = if (lineas == null) emptyList() else (0 until lineas.length()).map { k -> lineas.getString(k) },
+            )
+        }.getOrNull()
+    }
+
     private fun rutaDesdeJson(o: JSONObject): Ruta {
-        val pasos = o.getJSONArray("pasos")
+        val pasos = o.optJSONArray("pasos") ?: JSONArray()
         return Ruta(
             id = o.getString("id"),
             nombre = o.getString("nombre"),
+            origen = direccionDesdeJson(o.optJSONObject("origen")),
+            destino = direccionDesdeJson(o.optJSONObject("destino")),
+            icono = if (o.has("icono")) runCatching { IconoRuta.valueOf(o.getString("icono")) }.getOrNull() else null,
             pasos = (0 until pasos.length()).map { i ->
                 val p = pasos.getJSONObject(i)
                 Paso(
                     texto = p.getString("texto"),
                     icono = runCatching { Icono.valueOf(p.getString("icono")) }.getOrDefault(Icono.CAMINAR),
                     foto = if (p.has("foto")) p.getString("foto") else null,
+                    tipo = runCatching { TipoPaso.valueOf(p.getString("tipo")) }.getOrDefault(TipoPaso.NORMAL),
+                    linea = p.optJSONObject("linea")?.let { l ->
+                        Linea(l.getString("nombre"), l.getLong("color"), l.getLong("colorTexto"))
+                    },
+                    estacion = if (p.has("estacion")) p.getString("estacion") else null,
+                    direccion = if (p.has("direccion")) p.getString("direccion") else null,
                 )
             },
         )
