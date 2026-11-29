@@ -48,7 +48,7 @@ import camejoreig.senda.ui.theme.SendaTheme
  * Los cambios se ven al momento (letra, contraste) para que la persona elija viéndolo.
  */
 
-private const val TOTAL_PREGUNTAS = 5
+private const val TOTAL_PREGUNTAS = 6
 
 @Composable
 fun GuiaScreen(
@@ -89,6 +89,7 @@ fun GuiaScreen(
                             2 -> PreguntaContraste(borrador.altoContraste) { borrador = borrador.copy(altoContraste = it) }
                             3 -> PreguntaDibujos(borrador.dibujosGrandes) { borrador = borrador.copy(dibujosGrandes = it) }
                             4 -> PreguntaVoz(borrador.leerEnVozAlta, voz) { borrador = borrador.copy(leerEnVozAlta = it) }
+                            5 -> PreguntaParadas(borrador.verParadas) { borrador = borrador.copy(verParadas = it) }
                             else -> PreguntaContacto(borrador.contacto) { borrador = borrador.copy(contacto = it) }
                         }
                     }
@@ -123,7 +124,7 @@ private fun Bienvenida() {
     VisualPaso(Paso("", Icono.ANDEN), tamano = 120.dp, modifier = Modifier.fillMaxWidth())
     Text("Hola. Soy Senda.", style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     Text(
-        "Te ayudo a moverte en Metro paso a paso. Antes vamos a preparar la app para ti con 5 preguntas.",
+        "Te ayudo a moverte en Metro paso a paso. Antes vamos a preparar la app para ti con $TOTAL_PREGUNTAS preguntas.",
         style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
     )
     Text(
@@ -183,6 +184,23 @@ private fun PreguntaVoz(actual: Boolean, voz: Voz, elegir: (Boolean) -> Unit) {
             "Ahora mismo el móvil no tiene voz en español. Se puede instalar en los ajustes de Android (Texto a voz).",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+@Composable
+private fun PreguntaParadas(actual: Boolean, elegir: (Boolean) -> Unit) {
+    Text("Cuando vas en el tren, ¿qué quieres que te diga Senda?", style = MaterialTheme.typography.headlineSmall)
+    BotonOpcion(elegido = actual, onClick = { elegir(true) }, modifier = Modifier.fillMaxWidth()) {
+        Column {
+            Text("Cada parada", style = MaterialTheme.typography.labelLarge)
+            Text("Te aviso en todas las estaciones: sigue, prepárate, bájate.", style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+    BotonOpcion(elegido = !actual, onClick = { elegir(false) }, modifier = Modifier.fillMaxWidth()) {
+        Column {
+            Text("Solo subir, bajar y cambiar", style = MaterialTheme.typography.labelLarge)
+            Text("Solo te aviso dónde subir, dónde bajarte y dónde cambiar de línea.", style = MaterialTheme.typography.bodyMedium)
+        }
     }
 }
 
