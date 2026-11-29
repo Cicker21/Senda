@@ -3,6 +3,9 @@ package camejoreig.senda
 import camejoreig.senda.datos.Direccion
 import camejoreig.senda.datos.Linea
 import camejoreig.senda.datos.Red
+import camejoreig.senda.datos.Ruta
+import camejoreig.senda.datos.TipoPaso
+import camejoreig.senda.datos.posicionDe
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -80,8 +83,54 @@ class ItinerarioTest {
         assertEquals("D", it.bajada.nombre)
         assertTrue(it.metrosAntes in 50..120)
         assertTrue(it.metrosDespues in 50..120)
-        // Pasos: andar, torno, andén, tren, salir, andar
-        assertEquals(6, it.pasos().size)
+        // Pasos: andar, torno, andén, subir, siguiente B (sigue), siguiente C (amarillo),
+        // siguiente D (rojo), bajar en D, salir, andar
+        val pasos = it.pasos()
+        assertEquals(
+            listOf(
+                TipoPaso.NORMAL, TipoPaso.NORMAL, TipoPaso.ANDEN, TipoPaso.SUBIR,
+                TipoPaso.PARADA, TipoPaso.ATENTO, TipoPaso.PROXIMA_BAJADA, TipoPaso.BAJAR,
+                TipoPaso.NORMAL, TipoPaso.NORMAL,
+            ),
+            pasos.map { p -> p.tipo },
+        )
+        assertEquals(listOf("B", "C", "D"), pasos.subList(4, 7).map { p -> p.estacion })
+        assertTrue(pasos.subList(4, 7).all { p -> p.texto.startsWith("Siguiente: ") })
+        assertEquals(listOf("A", "B", "C", "D"), it.tramos[0].estaciones.map { e -> e.nombre })
+    }
+
+    @Test
+    fun pasosConTransbordoYColorDeLinea() {
+        // A -> X: línea 1 hasta B (1 parada) y línea 2 hasta X (1 parada)
+        val pasos = red.itinerario(estaciones[i("A")], estaciones[i("X")])!!.pasos()
+        val tipos = pasos.map { it.tipo }
+        assertEquals(
+            listOf(
+                TipoPaso.NORMAL, TipoPaso.ANDEN, TipoPaso.SUBIR, TipoPaso.PROXIMA_BAJADA, TipoPaso.BAJAR,
+                TipoPaso.TRANSBORDO, TipoPaso.ANDEN, TipoPaso.SUBIR, TipoPaso.PROXIMA_BAJADA, TipoPaso.BAJAR,
+                TipoPaso.NORMAL,
+            ),
+            tipos,
+        )
+        // Subir y transbordo llevan la línea a la que se va (para su color)
+        assertEquals("1", pasos[2].linea?.nombre)
+        assertEquals("2", pasos[5].linea?.nombre)
+        assertEquals("2", pasos[7].linea?.nombre)
+    }
+
+    @Test
+    fun soloTransbordosOcultaLasParadas() {
+        val itinerario = red.itinerario(calle(-0.001), calle(0.031))!!
+        val ruta = Ruta("r", "Prueba", pasos = itinerario.pasos())
+        val todas = ruta.pasosVisibles(verParadas = true)
+        val solo = ruta.pasosVisibles(verParadas = false)
+        assertEquals(10, todas.size)
+        // Se oculta la parada normal (B); los avisos amarillo y rojo se ven siempre
+        assertEquals(9, solo.size)
+        assertTrue(solo.none { it.value.tipo.esParadaIntermedia })
+        assertTrue(solo.any { it.value.tipo == TipoPaso.ATENTO })
+        // Si el viaje iba en la parada oculta (posición 4), sigue en el siguiente paso visible: el aviso amarillo
+        assertEquals(TipoPaso.ATENTO, solo[solo.posicionDe(4)].value.tipo)
     }
 
     @Test
@@ -99,6 +148,32 @@ class ItinerarioTest {
             red.recorridos + Red.Recorrido(Linea("ML4", 0, 0), true, intArrayOf(estaciones.size)),
         )
         assertNull(aislada.itinerario(estaciones[i("A")], est("Z", 1.0)))
+    }
+
+    @Test
+    fun siempreDiceLaDireccionDelTren() {
+        // A -> X: línea 1 dirección E y, tras el transbordo en B, línea 2 dirección E
+        val pasos = red.itinerario(estaciones[i("A")], estaciones[i("X")])!!.pasos()
+        val delTren = pasos.filter { it.linea != null }
+        assertTrue(delTren.isNotEmpty())
+        assertTrue(delTren.all { it.direccion == "E" })
+        // Al ir al andén, al subir y al cambiar de línea, la frase dice la dirección
+        pasos.filter { it.tipo == TipoPaso.ANDEN || it.tipo == TipoPaso.SUBIR || it.tipo == TipoPaso.TRANSBORDO }
+            .forEach { p -> assertTrue(p.texto, "dirección E" in p.texto) }
+    }
+
+    @Test
+    fun lasFrasesNoDanPorHechoDondeEstas() {
+        // Las frases dicen a qué estación vas, nunca dónde estás ahora
+        val prohibidas = listOf("aquí", "estás en", "te quedan", "dentro de", "ya has llegado", "unos 1 ")
+        val pasos = red.itinerario(calle(-0.001), calle(0.031))!!.pasos() +
+            red.itinerario(estaciones[i("A")], estaciones[i("X")])!!.pasos()
+        pasos.forEach { p ->
+            prohibidas.forEach { f -> assertTrue("«${p.texto}» contiene «$f»", f !in p.texto.lowercase()) }
+        }
+        // Cada aviso y cada bajada nombra la estación en la que hay que bajarse
+        pasos.filter { it.tipo == TipoPaso.ATENTO || it.tipo == TipoPaso.PROXIMA_BAJADA || it.tipo == TipoPaso.BAJAR }
+            .forEach { p -> assertTrue(p.texto, Regex("""\b[DXB]\b""").containsMatchIn(p.texto)) }
     }
 
     @Test
