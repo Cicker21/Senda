@@ -67,7 +67,14 @@ Dependiendo del tipo de usuario, y mediante un formulario, se determinará que a
 ### main.kt
 Mostrará un menu scrolleable, con todos los presets de viajes, ajustes, etc.
 ### creador.kt
-Formulario creador de viajes.
+Formulario creador de viajes: solo se pide el origen y después el destino. Solo se pueden elegir sitios reales del callejero: direcciones (calle y número de portal) o estaciones de Metro y Metro Ligero.
+
+Con los dos, se abre la ventana del **itinerario** completo (se calcula en el móvil, sin conexión):
+1. La estación más cercana al origen (si el origen no es ya una estación).
+2. La estación más cercana al destino (si el destino no es ya una estación).
+3. El camino entre las dos con **menos transbordos** (si empatan, el de menos paradas).
+
+Al guardar, el itinerario se convierte en los pasos del viaje.
 ### orquestador.kt
 Se encarga de la parte importante del proyecto, revisar los datos y dibujar el trayecto parada por parada, con ayudas visuales.
 
@@ -78,3 +85,11 @@ Mapa de ...
 ## Permisos de la aplicación
 ``Storage`` ...
 ``Location`` ...
+
+## Datos: callejero
+Las calles, portales y estaciones van **dentro de la app** (`app/src/main/assets/callejero.db`, SQLite): la app no usa APIs ni necesita conexión para buscar direcciones.
+
+- **Fuente:** [CartoCiudad](https://www.cartociudad.es), Instituto Geográfico Nacional (IGN / CNIG). Licencia [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- **Estaciones, líneas y orden de las estaciones en cada línea:** datos abiertos del [Consorcio Regional de Transportes de Madrid](https://www.crtm.es) (capas de estaciones y tramos de M4_Red y M10_Red; los colores de las líneas, de sus GTFS). [Licencia de uso del CRTM](https://www.crtm.es/licencia-de-uso/): hay que citar al CRTM como fuente.
+- **Ámbito:** solo los municipios con estaciones de Metro o Metro Ligero.
+- **Generarlo o actualizarlo:** `python tools/callejero/generar_callejero.py` (solo Python 3). El script descarga una vez los portales (servicio OGC API Features de CartoCiudad) y las estaciones (servicio ArcGIS del CRTM) y guarda una caché en `tools/callejero/cache/` (ignorada por git).
