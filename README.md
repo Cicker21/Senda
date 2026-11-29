@@ -74,6 +74,8 @@ Con los dos, se abre la ventana del **itinerario** completo (se calcula en el m�
 2. La estación más cercana al destino (si el destino no es ya una estación).
 3. El camino entre las dos con **menos transbordos** (si empatan, el de menos paradas).
 
+Después de guardar se puede **cambiar el nombre** de la ruta y **elegir un dibujo** (casa, trabajo, estudios, médico, compras…) para reconocerla en el inicio. El nombre por defecto es «origen - destino» sin «Calle» ni «Metro»: *Calle Claudio Coello, 12* y *Metro Sol* → **Claudio Coello - Sol**.
+
 Al guardar, el itinerario se convierte en los pasos del viaje. Subirse y bajarse son pasos distintos y **cada estación es un paso** («Siguiente: Serrano»):
 
 | Paso | Cómo se ve |
