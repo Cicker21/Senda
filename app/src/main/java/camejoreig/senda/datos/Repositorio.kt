@@ -28,6 +28,9 @@ import java.util.UUID
 class Repositorio(private val ctx: Context) {
     private val archivo = File(ctx.filesDir, "datos.json")
 
+    /** Calles y portales para elegir las direcciones de las rutas (sin conexión). */
+    val callejero = Callejero(ctx)
+
     /** null = todavía no se ha hecho la guía (primera vez que se abre la app). */
     var ajustes by mutableStateOf<Ajustes?>(null)
         private set
@@ -145,15 +148,36 @@ class Repositorio(private val ctx: Context) {
     private fun rutaAJson(r: Ruta) = JSONObject()
         .put("id", r.id)
         .put("nombre", r.nombre)
+        .apply { r.origen?.let { put("origen", direccionAJson(it)) } }
+        .apply { r.destino?.let { put("destino", direccionAJson(it)) } }
         .put("pasos", JSONArray(r.pasos.map { p ->
             JSONObject().put("texto", p.texto).put("icono", p.icono.name).apply { p.foto?.let { put("foto", it) } }
         }))
 
+    private fun direccionAJson(d: Direccion) = JSONObject()
+        .put("nombre", d.nombre).put("numero", d.numero).put("municipio", d.municipio)
+        .put("cp", d.cp).put("lat", d.lat).put("lon", d.lon)
+        .apply { if (d.esEstacion) put("lineas", JSONArray(d.lineas)) }
+
+    /** Si la dirección guardada está incompleta o dañada, se ignora (null) en vez de perder toda la ruta. */
+    private fun direccionDesdeJson(o: JSONObject?): Direccion? = o?.let {
+        runCatching {
+            val lineas = it.optJSONArray("lineas")
+            Direccion(
+                nombre = it.getString("nombre"), numero = it.getInt("numero"), municipio = it.getString("municipio"),
+                cp = it.optString("cp"), lat = it.getDouble("lat"), lon = it.getDouble("lon"),
+                lineas = if (lineas == null) emptyList() else (0 until lineas.length()).map { k -> lineas.getString(k) },
+            )
+        }.getOrNull()
+    }
+
     private fun rutaDesdeJson(o: JSONObject): Ruta {
-        val pasos = o.getJSONArray("pasos")
+        val pasos = o.optJSONArray("pasos") ?: JSONArray()
         return Ruta(
             id = o.getString("id"),
             nombre = o.getString("nombre"),
+            origen = direccionDesdeJson(o.optJSONObject("origen")),
+            destino = direccionDesdeJson(o.optJSONObject("destino")),
             pasos = (0 until pasos.length()).map { i ->
                 val p = pasos.getJSONObject(i)
                 Paso(
