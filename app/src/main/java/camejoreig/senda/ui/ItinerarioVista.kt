@@ -34,6 +34,7 @@ import camejoreig.senda.datos.Icono
 import camejoreig.senda.datos.Itinerario
 import camejoreig.senda.datos.Linea
 import camejoreig.senda.datos.Tramo
+import camejoreig.senda.ui.theme.LocalExtra
 
 /** Resultado de calcular el itinerario: todavía calculando, calculado, o error. */
 sealed interface EstadoItinerario {
@@ -69,14 +70,14 @@ fun VistaItinerario(it: Itinerario) {
         Punto(Icono.CASA, "Sales de", it.origen)
 
         if (it.tramos.isEmpty()) {
-            Andar("Ve andando, está cerca: unos ${Itinerario.minutos(it.metrosAntes + it.metrosDespues)}.")
+            Andar("Ve andando hasta ${it.destino.corta}: ${Itinerario.minutos(it.metrosAntes + it.metrosDespues)}.")
         } else {
-            if (it.metrosAntes > 0) Andar("Camina unos ${Itinerario.minutos(it.metrosAntes)} hasta el ${it.subida.titulo}.")
+            if (it.metrosAntes > 0) Andar("Ve andando hasta la estación de ${it.subida.nombre}: ${Itinerario.minutos(it.metrosAntes)}.")
             it.tramos.forEachIndexed { k, t ->
                 if (k > 0) Transbordo(Itinerario.textoTransbordo(it.tramos[k - 1], t))
                 TarjetaTramo(t)
             }
-            if (it.metrosDespues > 0) Andar("Sal del Metro y camina unos ${Itinerario.minutos(it.metrosDespues)}.")
+            if (it.metrosDespues > 0) Andar("Sal del Metro y ve andando hasta ${it.destino.corta}: ${Itinerario.minutos(it.metrosDespues)}.")
         }
 
         Punto(Icono.TRABAJO, "Llegas a", it.destino)
@@ -84,7 +85,7 @@ fun VistaItinerario(it: Itinerario) {
 }
 
 private fun resumen(it: Itinerario): String = when {
-    it.tramos.isEmpty() -> "Sin Metro: se va andando."
+    it.tramos.isEmpty() -> "Se va andando, sin Metro."
     it.transbordos == 0 -> "Sin transbordos · ${Itinerario.textoParadas(it.paradas)}"
     it.transbordos == 1 -> "1 transbordo · ${Itinerario.textoParadas(it.paradas)}"
     else -> "${it.transbordos} transbordos · ${Itinerario.textoParadas(it.paradas)}"
@@ -146,8 +147,29 @@ private fun TarjetaTramo(t: Tramo) {
                     )
                 }
             }
-            Text("Sube en ${t.desde.nombre}", style = MaterialTheme.typography.bodyLarge)
-            Text("Bájate en ${t.hasta.nombre} (${Itinerario.textoParadas(t.paradas)})", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+            Text(Itinerario.textoParadas(t.paradas), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // Todas las estaciones del tramo: subir (color de la línea), seguir (gris) y bajar (rojo)
+            val extra = LocalExtra.current
+            t.estaciones.forEachIndexed { k, e ->
+                val (punto, texto, negrita) = when (k) {
+                    0 -> Triple(color, "Sube en ${e.nombre}", true)
+                    t.estaciones.lastIndex -> Triple(extra.bajar, "Bájate en ${e.nombre}", true)
+                    t.estaciones.lastIndex - 1 -> Triple(extra.preparar, e.nombre, false) // aviso: la siguiente te bajas
+                    else -> Triple(MaterialTheme.colorScheme.outline, e.nombre, false)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // Hueco fijo para el punto, así todos los nombres empiezan a la misma altura
+                    Box(Modifier.size(16.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(if (negrita) 16.dp else 10.dp).background(punto, CircleShape))
+                    }
+                    Spacer(Modifier.size(12.dp))
+                    Text(
+                        texto,
+                        style = if (negrita) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium,
+                        fontWeight = if (negrita) FontWeight.Bold else FontWeight.Normal,
+                    )
+                }
+            }
         }
     }
 }
