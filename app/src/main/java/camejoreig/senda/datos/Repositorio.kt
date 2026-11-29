@@ -132,6 +132,7 @@ class Repositorio(private val ctx: Context) {
         .put("altoContraste", a.altoContraste)
         .put("dibujosGrandes", a.dibujosGrandes)
         .put("leerEnVozAlta", a.leerEnVozAlta)
+        .put("verParadas", a.verParadas)
         .put("contacto", JSONObject().put("nombre", a.contacto.nombre).put("telefono", a.contacto.telefono))
 
     private fun ajustesDesdeJson(o: JSONObject): Ajustes {
@@ -141,6 +142,7 @@ class Repositorio(private val ctx: Context) {
             altoContraste = o.optBoolean("altoContraste"),
             dibujosGrandes = o.optBoolean("dibujosGrandes"),
             leerEnVozAlta = o.optBoolean("leerEnVozAlta"),
+            verParadas = o.optBoolean("verParadas", true),
             contacto = Contacto(c?.optString("nombre").orEmpty(), c?.optString("telefono").orEmpty()),
         )
     }
@@ -151,7 +153,13 @@ class Repositorio(private val ctx: Context) {
         .apply { r.origen?.let { put("origen", direccionAJson(it)) } }
         .apply { r.destino?.let { put("destino", direccionAJson(it)) } }
         .put("pasos", JSONArray(r.pasos.map { p ->
-            JSONObject().put("texto", p.texto).put("icono", p.icono.name).apply { p.foto?.let { put("foto", it) } }
+            JSONObject().put("texto", p.texto).put("icono", p.icono.name).apply {
+                p.foto?.let { put("foto", it) }
+                if (p.tipo != TipoPaso.NORMAL) put("tipo", p.tipo.name)
+                p.linea?.let { put("linea", JSONObject().put("nombre", it.nombre).put("color", it.color).put("colorTexto", it.colorTexto)) }
+                p.estacion?.let { put("estacion", it) }
+                p.direccion?.let { put("direccion", it) }
+            }
         }))
 
     private fun direccionAJson(d: Direccion) = JSONObject()
@@ -184,6 +192,12 @@ class Repositorio(private val ctx: Context) {
                     texto = p.getString("texto"),
                     icono = runCatching { Icono.valueOf(p.getString("icono")) }.getOrDefault(Icono.CAMINAR),
                     foto = if (p.has("foto")) p.getString("foto") else null,
+                    tipo = runCatching { TipoPaso.valueOf(p.getString("tipo")) }.getOrDefault(TipoPaso.NORMAL),
+                    linea = p.optJSONObject("linea")?.let { l ->
+                        Linea(l.getString("nombre"), l.getLong("color"), l.getLong("colorTexto"))
+                    },
+                    estacion = if (p.has("estacion")) p.getString("estacion") else null,
+                    direccion = if (p.has("direccion")) p.getString("direccion") else null,
                 )
             },
         )

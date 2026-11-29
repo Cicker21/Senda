@@ -18,11 +18,38 @@ enum class Icono(val etiqueta: String) {
     CASA("Casa"),
 }
 
+/**
+ * Qué tipo de paso es. Durante el viaje:
+ *   - ANDEN, SUBIR, PARADA, BAJAR, TRANSBORDO -> se marcan con el color de la línea (borde e insignia).
+ *   - Solo los AVISOS llevan el fondo de color:
+ *       ATENTO          -> amarillo: te bajas dentro de dos paradas
+ *       PROXIMA_BAJADA  -> rojo: la próxima parada es la tuya
+ */
+enum class TipoPaso {
+    NORMAL,         // andar, pasar el torno, salir... (y los pasos escritos a mano)
+    ANDEN,          // ir al andén de una línea
+    SUBIR,          // subirse al tren
+    PARADA,         // "Siguiente: Serrano": una estación en la que NO hay que bajarse
+    ATENTO,         // aviso amarillo: la próxima parada es la de antes de bajarse
+    PROXIMA_BAJADA, // aviso rojo: la próxima parada es en la que hay que bajarse
+    BAJAR,          // bajarse del tren
+    TRANSBORDO;     // cambiar de línea
+
+    /** Paradas que se ocultan con "solo transbordos". Los avisos (amarillo y rojo) se ven siempre. */
+    val esParadaIntermedia get() = this == PARADA
+
+    val esAviso get() = this == ATENTO || this == PROXIMA_BAJADA
+}
+
 /** Un paso de la ruta: una sola acción, explicada con una frase corta. */
 data class Paso(
     val texto: String,
     val icono: Icono = Icono.CAMINAR,
     val foto: String? = null, // ruta del archivo de la foto dentro de la app (o null si no hay)
+    val tipo: TipoPaso = TipoPaso.NORMAL,
+    val linea: Linea? = null,   // línea de Metro de este paso (para su color), si tiene
+    val estacion: String? = null, // estación de este paso; en las paradas, la próxima a la que llega el tren
+    val direccion: String? = null, // dirección del tren (lo que pone en el andén y en el tren): "Argüelles"
 )
 
 /**
@@ -79,7 +106,21 @@ data class Ruta(
             destino?.let { Paso("Vas a ${it.corta}.", if (it.esEstacion) Icono.TREN else Icono.TRABAJO) },
         )
     }
+
+    /**
+     * Pasos que se ven en el viaje según el ajuste [verParadas], con su posición en [pasosViaje].
+     * El viaje guarda la posición en la lista completa, así cambiar el ajuste no lo descoloca.
+     */
+    fun pasosVisibles(verParadas: Boolean): List<IndexedValue<Paso>> =
+        pasosViaje().withIndex().filter { verParadas || !it.value.tipo.esParadaIntermedia }
 }
+
+/**
+ * Posición del viaje dentro de los pasos visibles: el paso guardado o, si está oculto
+ * (p. ej. una parada con "solo transbordos"), el siguiente que sí se ve.
+ */
+fun List<IndexedValue<Paso>>.posicionDe(paso: Int): Int =
+    indexOfFirst { it.index >= paso }.takeIf { it >= 0 } ?: lastIndex
 
 /** Viaje en curso: qué ruta y en qué paso va. Se guarda para retomarlo si se cierra la app. */
 data class Viaje(val rutaId: String, val paso: Int)
@@ -103,5 +144,6 @@ data class Ajustes(
     val altoContraste: Boolean = false,
     val dibujosGrandes: Boolean = false, // para quien se apoya más en imágenes que en texto
     val leerEnVozAlta: Boolean = false,  // lee cada paso automáticamente al aparecer
+    val verParadas: Boolean = true,      // true: cada parada es un paso; false: solo subir, bajar y transbordos
     val contacto: Contacto = Contacto(),
 )

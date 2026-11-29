@@ -33,8 +33,10 @@ data class Tramo(
     val desde: Direccion,   // estación donde se sube
     val hasta: Direccion,   // estación donde se baja
     val hacia: String,      // lo que pone en el andén: final de la línea o, si es circular, la siguiente estación
-    val paradas: Int,
-)
+    val estaciones: List<Direccion>, // todas, en orden, desde [desde] hasta [hasta] (las dos incluidas)
+) {
+    val paradas get() = estaciones.size - 1
+}
 
 /** El viaje completo. */
 data class Itinerario(
@@ -55,42 +57,75 @@ data class Itinerario(
      */
     fun pasos(): List<Paso> = buildList {
         if (tramos.isEmpty()) {
-            add(Paso("Ve andando hasta ${destino.corta}. Está a unos ${minutos(metrosAntes + metrosDespues)}.", Icono.CAMINAR))
+            add(Paso("Ve andando hasta ${destino.corta}: ${minutos(metrosAntes + metrosDespues)}.", Icono.CAMINAR))
             return@buildList
         }
         if (metrosAntes > 0) {
-            add(Paso("Camina hasta el ${subida.titulo}. Está a unos ${minutos(metrosAntes)}.", Icono.CAMINAR))
+            add(Paso("Ve andando hasta la estación de ${subida.nombre}: ${minutos(metrosAntes)}.", Icono.CAMINAR))
         }
-        add(Paso("Entra en el ${subida.titulo}. Pasa el torno con tu tarjeta.", Icono.TORNO))
+        add(Paso("Entra en la estación de ${subida.nombre} y pasa el torno con tu tarjeta.", Icono.TORNO, estacion = subida.nombre))
         tramos.forEachIndexed { k, t ->
-            if (k > 0) add(Paso(textoTransbordo(tramos[k - 1], t), Icono.TRANSBORDO))
-            add(Paso(textoAnden(t), Icono.ANDEN))
-            add(Paso("Sube al tren. Bájate en ${t.hasta.nombre}. Son ${textoParadas(t.paradas)}.", Icono.TREN))
+            val l = t.linea
+            val dir = t.hacia // cada paso del tren lleva la dirección, para coger el tren bueno
+            if (k > 0) {
+                add(Paso(textoTransbordo(tramos[k - 1], t), Icono.TRANSBORDO, tipo = TipoPaso.TRANSBORDO, linea = l, estacion = t.desde.nombre, direccion = dir))
+            }
+            add(Paso(textoAnden(t), Icono.ANDEN, tipo = TipoPaso.ANDEN, linea = l, estacion = t.desde.nombre, direccion = dir))
+            add(Paso(
+                "Sube al tren de la ${l.texto}, dirección $dir. Vas hasta ${t.hasta.nombre}.",
+                Icono.TREN, tipo = TipoPaso.SUBIR, linea = l, estacion = t.desde.nombre, direccion = dir,
+            ))
+            // Un paso por cada estación a la que llega el tren: "Siguiente: Serrano".
+            //   - faltan 2 para bajarse -> aviso amarillo (ATENTO)
+            //   - la próxima es la tuya -> aviso rojo (PROXIMA_BAJADA)
+            //   - el resto              -> PARADA (se pueden ocultar en Ajustes)
+            val h = t.hasta.nombre
+            for (j in 1..t.paradas) {
+                val e = t.estaciones[j].nombre
+                val quedan = t.paradas - j + 1 // paradas hasta bajarse, contando la próxima
+                add(
+                    when (quedan) {
+                        1 -> Paso(
+                            "Siguiente: $h. Prepárate, ahí te bajas.",
+                            Icono.TREN, tipo = TipoPaso.PROXIMA_BAJADA, linea = l, estacion = e, direccion = dir,
+                        )
+                        2 -> Paso(
+                            "Siguiente: $e. Atento, después viene $h: ahí te bajas.",
+                            Icono.TREN, tipo = TipoPaso.ATENTO, linea = l, estacion = e, direccion = dir,
+                        )
+                        else -> Paso(
+                            "Siguiente: $e. Sigue en el tren hasta $h.",
+                            Icono.TREN, tipo = TipoPaso.PARADA, linea = l, estacion = e, direccion = dir,
+                        )
+                    }
+                )
+            }
+            add(Paso("Bájate en $h.", Icono.SALIDA, tipo = TipoPaso.BAJAR, linea = l, estacion = h, direccion = dir))
         }
-        add(Paso("Sal del Metro.", Icono.SALIDA))
+        add(Paso("Sal de la estación de ${bajada.nombre}.", Icono.SALIDA, estacion = bajada.nombre))
         if (metrosDespues > 0) {
-            add(Paso("Camina hasta ${destino.corta}. Está a unos ${minutos(metrosDespues)}.", Icono.CAMINAR))
+            add(Paso("Ve andando hasta ${destino.corta}: ${minutos(metrosDespues)}.", Icono.CAMINAR))
         }
     }
 
     companion object {
         fun textoAnden(t: Tramo) =
-            if (t.circular) "Ve al andén de la ${t.linea.texto} (es circular) en dirección a ${t.hacia}."
-            else "Ve al andén de la ${t.linea.texto} que pone «${t.hacia}»."
+            if (t.circular) "Ve al andén de la ${t.linea.texto}, dirección ${t.hacia}. Es una línea circular."
+            else "Ve al andén de la ${t.linea.texto}, dirección ${t.hacia}."
 
         /** En algunas líneas (7, 9, 10) hay que cambiar de tren sin cambiar de línea. */
         fun textoTransbordo(antes: Tramo, despues: Tramo) =
             if (antes.linea.nombre == despues.linea.nombre)
-                "En ${despues.desde.nombre} cambia de tren: sigues en la ${despues.linea.texto}."
+                "En ${despues.desde.nombre}, cambia de tren y sigue en la ${despues.linea.texto}, dirección ${despues.hacia}."
             else
-                "En ${despues.desde.nombre} cambia a la ${despues.linea.texto}. Sigue los carteles."
+                "En ${despues.desde.nombre}, cambia a la ${despues.linea.texto}, dirección ${despues.hacia}. Sigue los carteles de la ${despues.linea.texto}."
 
         fun textoParadas(n: Int) = if (n == 1) "1 parada" else "$n paradas"
 
         /** Andando, contando que las calles no van en línea recta (unos 70 m por minuto). */
         fun minutos(metros: Int): String {
             val min = max(1, (metros * 1.3 / 70).roundToInt())
-            return if (min == 1) "1 minuto" else "$min minutos"
+            return if (min == 1) "1 minuto" else "unos $min minutos"
         }
     }
 }
@@ -180,12 +215,11 @@ class Red(
             while (j + 1 < nodos.size && recorridoDe(nodos[j + 1]) == r) j++
             val rec = recorridos[r]
             val kDesde = nodos[i] - base[r]
-            val kHasta = nodos[j] - base[r]
-            val paradas = j - i
-            if (paradas > 0) {
+            if (j > i) {
                 val hacia = if (rec.circular) estaciones[rec.paradas[(kDesde + 1) % rec.paradas.size]].nombre
                 else estaciones[rec.paradas.last()].nombre
-                tramos += Tramo(rec.linea, rec.circular, estaciones[rec.paradas[kDesde]], estaciones[rec.paradas[kHasta]], hacia, paradas)
+                val paso = (i..j).map { n -> estaciones[rec.paradas[nodos[n] - base[r]]] }
+                tramos += Tramo(rec.linea, rec.circular, paso.first(), paso.last(), hacia, paso)
             }
             i = j + 1
         }
