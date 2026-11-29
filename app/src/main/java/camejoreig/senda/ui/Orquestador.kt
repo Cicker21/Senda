@@ -59,7 +59,7 @@ import camejoreig.senda.ui.theme.LocalExtra
  *
  * PENDIENTE (siguientes fases, según el README):
  *   - Comprobar el estado de la línea antes de empezar (falta ver si hay fuente pública y gratuita).
- *   - Generar los pasos a partir de los datos GTFS del Consorcio en vez de escribirlos a mano.
+ *   - Generar los pasos a partir del origen y el destino (callejero) y de los datos GTFS del Consorcio.
  *   - Detectar si el usuario se ha pasado de parada (necesitaría el permiso de ubicación).
  */
 
@@ -69,11 +69,12 @@ fun ViajeScreen(repo: Repositorio, voz: Voz, perdido: () -> Unit, llegada: () ->
     // (SendaApp devuelve al inicio en ese caso).
     val v = repo.viaje ?: return
     val ruta = repo.ruta(v.rutaId) ?: return
-    if (ruta.pasos.isEmpty()) return
+    val pasos = ruta.pasosViaje()
+    if (pasos.isEmpty()) return
     val ajustes = repo.ajustes ?: Ajustes()
-    val i = v.paso.coerceIn(0, ruta.pasos.lastIndex)
-    val paso = ruta.pasos[i]
-    val total = ruta.pasos.size
+    val i = v.paso.coerceIn(0, pasos.lastIndex)
+    val paso = pasos[i]
+    val total = pasos.size
     val extra = LocalExtra.current
 
     // Lectura automática: cada vez que cambia el paso, se lee si el usuario lo eligió en la guía
@@ -137,8 +138,10 @@ fun ViajeScreen(repo: Repositorio, voz: Voz, perdido: () -> Unit, llegada: () ->
 fun PerdidoScreen(repo: Repositorio, volverAlPaso: () -> Unit, personal: () -> Unit) {
     val v = repo.viaje ?: return
     val ruta = repo.ruta(v.rutaId) ?: return
-    val i = v.paso.coerceIn(0, ruta.pasos.lastIndex)
-    val anterior = if (i > 0) ruta.pasos[i - 1] else null
+    val pasos = ruta.pasosViaje()
+    if (pasos.isEmpty()) return
+    val i = v.paso.coerceIn(0, pasos.lastIndex)
+    val anterior = if (i > 0) pasos[i - 1] else null
     val c = (repo.ajustes ?: Ajustes()).contacto
     val tel = c.telefono.filter { it.isDigit() || it == '+' } // quitamos espacios y guiones
     val ctx = LocalContext.current
@@ -172,7 +175,7 @@ fun PerdidoScreen(repo: Repositorio, volverAlPaso: () -> Unit, personal: () -> U
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     BotonGrande("Llamar", { abrir(ctx, Intent(Intent.ACTION_DIAL, Uri.parse("tel:$tel"))) }, Modifier.weight(1f))
                     BotonGrande("WhatsApp", {
-                        val msg = "Hola, me he perdido en el paso ${i + 1}: \"${ruta.pasos[i].texto}\""
+                        val msg = "Hola, me he perdido en el paso ${i + 1}: \"${pasos[i].texto}\""
                         val url = "https://wa.me/${tel.removePrefix("+")}?text=${Uri.encode(msg)}"
                         abrir(ctx, Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                     }, Modifier.weight(1f))
@@ -202,9 +205,11 @@ private fun abrir(ctx: Context, intent: Intent) {
 @Composable
 fun PersonalScreen(repo: Repositorio, voz: Voz, volver: () -> Unit) {
     val ruta = repo.viaje?.let { repo.ruta(it.rutaId) } ?: return
-    // Destino: la estación del último paso de tren ("...: Tribunal."); si no, el nombre de la ruta
-    val destino = ruta.pasos.lastOrNull { it.icono == Icono.TREN }
-        ?.let { Regex(""":\s*([^.]+)\.?$""").find(it.texto)?.groupValues?.get(1) }
+    // Destino: la dirección de llegada; en rutas antiguas, la estación del último paso de tren
+    // ("...: Tribunal."); si no, el nombre de la ruta
+    val destino = ruta.destino?.completa
+        ?: ruta.pasos.lastOrNull { it.icono == Icono.TREN }
+            ?.let { Regex(""":\s*([^.]+)\.?$""").find(it.texto)?.groupValues?.get(1) }
         ?: ruta.nombre
     val frase = "Hola. Me he perdido. Voy a $destino. ¿Me puede ayudar, por favor?"
 

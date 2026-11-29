@@ -68,11 +68,11 @@ fun InicioScreen(
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     // El dibujo del último paso suele ser el destino (trabajo, casa...)
-                    VisualPaso(Paso("", r.pasos.lastOrNull()?.icono ?: Icono.TRABAJO), tamano = 40.dp)
+                    VisualPaso(Paso("", r.pasosViaje().lastOrNull()?.icono ?: Icono.TRABAJO), tamano = 40.dp)
                     Spacer(Modifier.size(16.dp))
                     Column {
                         Text(r.nombre, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
-                        Text("${r.pasos.size} pasos", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(r.resumen(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
