@@ -20,9 +20,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import camejoreig.senda.datos.Ajustes
 import camejoreig.senda.datos.Icono
 import camejoreig.senda.datos.Paso
 import camejoreig.senda.datos.Repositorio
+import camejoreig.senda.datos.posicionDe
 
 /**
  * InicioScreen: menú principal (desplazable).
@@ -49,7 +51,9 @@ fun InicioScreen(
         val v = repo.viaje
         val enCurso = v?.let { repo.ruta(it.rutaId) }
         if (v != null && enCurso != null) {
-            BotonGrande("Seguir con «${enCurso.nombre}» (paso ${v.paso + 1})", continuar)
+            // Número del paso tal como se ve en el viaje (con el ajuste de paradas elegido)
+            val visibles = enCurso.pasosVisibles((repo.ajustes ?: Ajustes()).verParadas)
+            BotonGrande("Seguir con «${enCurso.nombre}» (paso ${visibles.posicionDe(v.paso) + 1})", continuar)
         }
 
         if (repo.rutas.isEmpty()) {
