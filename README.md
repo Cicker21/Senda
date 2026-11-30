@@ -26,48 +26,55 @@ Aplicación destinada a personas con discapacidad intelectual que permite despla
 
 ```mermaid
 flowchart TD
-    A[inicio.kt] --> B{¿Existen datos de usuario?}
-    B -->|Sí| C[main.kt]
-    B -->|No| D[guia.kt]
-    D --> E[Mostrar preguntas]
-    E --> F{¿Formulario completado?}
-    F -->|No| E
-    F -->|Sí| G[Guardar configuración] & A
-    G --> H[(Datos)]
-    C --> I[Iniciar Ruta]
-    C --> J[Ajustes]
-    C --> O[Crear ruta]
-    J --> G
-    K[Comprobar estado del metro]
-    L[Mostrar trayecto]
-    I --> M
-    M --> K
-    K --> L
-    M[orquestador.kt]
-    N[creador.kt] --> P
-    O --> N
-    P{¿Formulario completado?}
-    P -->|Si| G
-    P -->|No| C
+    A["MainActivity.kt<br/>SendaApp.kt"] --> B{"¿Hay ajustes guardados?"}
+    B -->|No| GU["GuiaScreen.kt<br/>7 preguntas"]
+    GU --> AJ[("Repositorio.kt<br/>datos.json")]
+    B -->|Sí| VC{"¿Viaje a medias?"}
+    VC -->|Sí| V
+    VC -->|No| I["InicioScreen.kt<br/>rutas guardadas"]
 
+    I -->|Tocar una ruta| V["Orquestador.kt<br/>ViajeScreen: un paso por pantalla"]
+    I -->|Ayuda| AY["AyudaScreen.kt<br/>prácticas interactivas"]
+    I -->|Apoyo, mantener pulsado| AP["ApoyoScreen.kt"]
+
+    AY --> AY1["Hacer un viaje"]
+    AY --> AY2["Crear una ruta"]
+    AY --> AY3["Letra y colores"]
+
+    AP --> CR["CreadorScreen.kt<br/>mis rutas"]
+    AP --> AJS["AjustesScreen.kt"]
+    AJS --> AJ
+
+    CR --> OD["CampoDireccion.kt<br/>origen y destino"]
+    OD --> CA[("Callejero.kt<br/>callejero.db sin conexión")]
+    CA --> IT["Itinerario.kt<br/>Dijkstra: menos transbordos"]
+    IT --> IV["ItinerarioVista.kt<br/>ver y guardar"]
+    IV --> PR["PersonalizarRuta.kt<br/>nombre y dibujo"]
+    PR --> IN["Indicaciones.kt<br/>frase y foto opcionales"]
+    IN --> AJ
+
+    AJ -.->|ruta y pasos| V
+    V --> CP["CartelPaso.kt<br/>líneas, paradas y avisos"]
+    V --> VZ["Voz.kt<br/>lectura en voz alta"]
+    V -->|Me he perdido| PE["PerdidoScreen"]
+    PE -->|Volver a un paso| V
+    PE --> PS["PersonalScreen<br/>tarjeta para el personal del Metro"]
+    PE --> CT["Llamar o WhatsApp<br/>al contacto"]
+    V -->|He llegado| LL["LlegadaScreen<br/>dibujo de la ruta"]
+    LL --> CE["Celebracion.kt<br/>confeti"]
+    LL --> I
 ```
 
-## Normas
-- El primer commit deberá contener únicamente un proyecto estándar vacío.
-- Se utilizará la convención Conventional Commits ``feat\refactor\fix\chore\...`` para nombrar los commits.
-- Los mensajes deberán ser descriptivos, concisos y representar fielmente los cambios realizados.
-- Se priorizarán varios commits pequeños y específicos frente a uno de gran tamaño.
-
 ## Explicación breve de las actividades
-### inicio.kt
-Tal como su nombre indica es un punto de inicio, será una actividad vacía inicial, que actuará como puente.
-### guia.kt
-Dependiendo del tipo de usuario, y mediante un formulario, se determinará que ajustes son mejores para el usuario final. (Problemas de visión)
-### main.kt
+### MainActivity.kt y SendaApp.kt
+Punto de inicio. Si es la primera vez abre la guía; si había un viaje a medias, vuelve a ese paso; si no, abre el inicio.
+### GuiaScreen.kt
+La primera vez, 7 preguntas sencillas eligen los ajustes que mejor van a cada persona: tamaño de letra, contraste, colores, dibujos grandes, voz, paradas y contacto. Se pueden cambiar después en Ajustes.
+### InicioScreen.kt
 Menú principal con las rutas guardadas (se desplaza si hay muchas). Arriba, fijos:
 - **Ayuda**: prácticas interactivas para aprender a usar Senda (hacer un viaje, crear una ruta, letra y colores).
 - **Apoyo**: para la persona de apoyo (crear o cambiar rutas y Ajustes). Se abre manteniéndolo pulsado; el tiempo se elige en Ajustes.
-### creador.kt
+### CreadorScreen.kt
 Formulario creador de viajes: solo se pide el origen y después el destino. Solo se pueden elegir sitios reales del callejero: direcciones (calle y número de portal) o estaciones de Metro y Metro Ligero.
 
 Con los dos, se abre la ventana del **itinerario** completo (se calcula en el móvil, sin conexión):
@@ -89,16 +96,22 @@ Al guardar, el itinerario se convierte en los pasos del viaje. Subirse y bajarse
 Solo los avisos llevan el fondo de color. Las frases nunca dan por hecho dónde está la persona: siempre dicen a qué estación va. En la guía y en Ajustes se elige si se ven **todas las paradas** o **solo subir, bajar y transbordos**. Los avisos amarillo y rojo se ven siempre.
 
 **Indicaciones propias.** Después de guardar la ruta, la persona de apoyo puede añadir indicaciones donde no hay carteles: **antes de entrar** en el Metro, en cada **transbordo** y **al salir**. Cada una es una frase corta, una foto del sitio o las dos (la foto es opcional). En el viaje aparecen solas en su sitio, como un paso más. Se guardan aparte del itinerario, así que no se pierden si se vuelve a calcular la ruta.
-### orquestador.kt
-Se encarga de la parte importante del proyecto, revisar los datos y dibujar el trayecto parada por parada, con ayudas visuales.
+### Orquestador.kt
+La parte central: enseña el viaje paso a paso, con dibujo o foto, frase, colores de la línea y voz.
+- **Me he perdido**: calma, volver al último sitio conocido, una tarjeta para enseñar al personal del Metro, o avisar al contacto (llamar o WhatsApp). Solo se avisa si la persona lo pulsa.
+- **¡Has llegado!**: con el dibujo de la ruta y confeti (se puede quitar o elegir corto o largo en Ajustes).
+### AyudaScreen.kt
+Prácticas interactivas, sin salir de la app y sin guardar nada si no se quiere: hacer un viaje de prueba, crear una ruta y elegir letra y colores.
+### AjustesScreen.kt
+Letra, colores (melocotón, azul, salvia, lavanda), pantalla clara u oscura o según el móvil, más contraste, dibujos grandes, voz, paradas, confeti, contacto y tiempo para abrir «Apoyo».
 
-## Caraterísticas
-Android ?+ API ??
-Mapa de ...
+## Características
+- Android 7.0 o superior (API 24). Compilada para API 37.
+- Kotlin y Jetpack Compose, sin librerías externas aparte de las de Android.
+- Funciona sin conexión: no hay servidor, cuentas ni APIs.
 
 ## Permisos de la aplicación
-``Storage`` ...
-``Location`` ...
+Ninguno. Los datos se guardan en el espacio privado de la app, las fotos se eligen con el selector del sistema (no hace falta permiso de almacenamiento) y no se usa la ubicación. Llamar o abrir WhatsApp lo hace la app del teléfono, después de que la persona lo pulse.
 
 ## Fuentes de datos y licencias
 Senda **no usa APIs ni necesita conexión**: las calles, los portales, las estaciones y las líneas van dentro de la app, en `app/src/main/assets/callejero.db` (SQLite, unos 9,5 MB). Todo sale de datos abiertos oficiales:
