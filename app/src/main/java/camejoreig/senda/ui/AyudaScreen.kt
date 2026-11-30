@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -54,6 +55,7 @@ import camejoreig.senda.Voz
 import camejoreig.senda.datos.Ajustes
 import camejoreig.senda.datos.Direccion
 import camejoreig.senda.datos.Icono
+import camejoreig.senda.datos.Indicacion
 import camejoreig.senda.datos.IconoRuta
 import camejoreig.senda.datos.Itinerario
 import camejoreig.senda.datos.Linea
@@ -61,11 +63,14 @@ import camejoreig.senda.datos.Paso
 import camejoreig.senda.datos.Repositorio
 import camejoreig.senda.datos.Ruta
 import camejoreig.senda.datos.TamanoLetra
+import camejoreig.senda.datos.TemaColor
 import camejoreig.senda.datos.TipoPaso
 import camejoreig.senda.datos.iconoPorDefecto
 import camejoreig.senda.datos.nombrePorDefecto
 import camejoreig.senda.ui.theme.LocalExtra
 import camejoreig.senda.ui.theme.SendaTheme
+import camejoreig.senda.ui.theme.esquema
+import camejoreig.senda.ui.theme.fondoIcono
 import java.util.UUID
 
 /*
@@ -79,10 +84,11 @@ import java.util.UUID
  *   - No se avanza hasta que la persona hace lo que se le pide.
  *
  * Prácticas:
- *   1. Hacer un viaje   -> viaje de prueba en la línea 1 (dirección, paradas y avisos), incluido "Me he perdido".
- *   2. Crear una ruta   -> abre «Apoyo» manteniendo pulsado, elige origen y destino (calle o estación),
- *                          ve el itinerario, ponle nombre y dibujo, y decide si guardarla.
- *   3. Letra y colores  -> abre «Apoyo» manteniendo pulsado y prueba tamaños y contraste;
+ *   1. Hacer un viaje   -> viaje de prueba en la línea 1 (dirección, paradas y avisos), incluido "Me he perdido"
+ *                          y una indicación propia de la persona de apoyo al salir.
+ *   2. Crear una ruta   -> abre «Apoyo», elige origen y destino (calle o estación), ve el itinerario,
+ *                          ponle nombre y dibujo, añade indicaciones propias si hacen falta y decide si guardarla.
+ *   3. Letra y colores  -> abre «Apoyo» y prueba tamaño de letra, colores y contraste;
  *                          al final decide si guardarlos.
  */
 
@@ -161,6 +167,8 @@ private fun MarcoPractica(
     voz: Voz,
     ajustes: Ajustes,
     salir: () -> Unit,
+    // Botones fijos abajo (como en el viaje de verdad), para que no queden escondidos al desplazar
+    abajo: (@Composable () -> Unit)? = null,
     contenido: @Composable () -> Unit,
 ) {
     LaunchedEffect(instruccion, voz.lista) {
@@ -191,6 +199,9 @@ private fun MarcoPractica(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) { contenido() }
+        if (abajo != null) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { abajo() }
+        }
     }
 }
 
@@ -243,6 +254,8 @@ private val PASOS_PRUEBA = listOf(
     Paso("Siguiente: Bilbao. Prepárate, ahí te bajas.", Icono.TREN, tipo = TipoPaso.PROXIMA_BAJADA, direccion = "Pinar de Chamartín", linea = LINEA_PRUEBA, estacion = "Bilbao"),
     Paso("Bájate en Bilbao.", Icono.SALIDA, tipo = TipoPaso.BAJAR, direccion = "Pinar de Chamartín", linea = LINEA_PRUEBA, estacion = "Bilbao"),
     Paso("Sal de la estación de Bilbao.", Icono.SALIDA, estacion = "Bilbao"),
+    // Indicación propia, como las que añade la persona de apoyo donde no hay carteles
+    Paso("Sal por la salida de la calle Fuencarral.", Icono.CAMINAR, propia = true),
 )
 
 @Composable
@@ -263,6 +276,8 @@ private fun PracticaViaje(repo: Repositorio, voz: Voz, salir: () -> Unit) {
         !empezado -> "Vamos a practicar un viaje. Es de prueba: no tienes que moverte. Toca «Empezar»."
         perdido -> "Aquí eliges qué hacer. Ahora toca «Ya estoy bien, seguir»."
         tocaPerdido -> "Imagina que te has perdido. Toca el botón naranja «Me he perdido»."
+        // Las indicaciones propias van antes que «último»: aquí la última es una de ellas
+        PASOS_PRUEBA[i].propia -> "Esta frase la ha puesto tu persona de apoyo, para un sitio sin carteles. Hazle caso y toca «He llegado»."
         ultimo -> "Es el último paso. Toca «He llegado»."
         i == 0 -> "Mira el dibujo y lee la frase. Cuando lo hayas hecho, toca «Hecho»."
         // En el Metro, el color del cartel dice qué hacer
@@ -275,7 +290,29 @@ private fun PracticaViaje(repo: Repositorio, voz: Voz, salir: () -> Unit) {
         else -> "Muy bien. Ahora toca «Hecho» para seguir."
     }
 
-    MarcoPractica("Hacer un viaje", instruccion, voz, ajustes, salir) {
+    val enUnPaso = empezado && !perdido && !terminado
+    val botonesViaje: @Composable () -> Unit = {
+        val paso = PASOS_PRUEBA[i]
+        // Solo funciona el botón que toca en cada momento (el resaltado)
+        BotonGrande(
+            texto = textoHecho(paso, ultimo),
+            onClick = {
+                if (!tocaPerdido) {
+                    if (ultimo) terminado = true else i++
+                }
+            },
+            modifier = if (tocaPerdido) Modifier else Modifier.resaltado(),
+            fondo = extra.ok, letra = extra.okTexto,
+        )
+        BotonGrande(
+            "Me he perdido",
+            { if (tocaPerdido) perdido = true },
+            if (tocaPerdido) Modifier.resaltado() else Modifier,
+            fondo = extra.ayuda, letra = extra.ayudaTexto,
+        )
+    }
+
+    MarcoPractica("Hacer un viaje", instruccion, voz, ajustes, salir, abajo = if (enUnPaso) botonesViaje else null) {
         when {
             terminado -> {
                 Felicitacion("Ya sabes hacer un viaje con Senda.")
@@ -305,23 +342,7 @@ private fun PracticaViaje(repo: Repositorio, voz: Voz, salir: () -> Unit) {
                 CartelPaso(paso)
                 VisualPaso(paso, tamano = 100.dp, modifier = Modifier.fillMaxWidth())
                 Text(paso.texto, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-                // Solo funciona el botón que toca en cada momento (el resaltado)
-                BotonGrande(
-                    texto = textoHecho(paso, ultimo),
-                    onClick = {
-                        if (!tocaPerdido) {
-                            if (ultimo) terminado = true else i++
-                        }
-                    },
-                    modifier = if (tocaPerdido) Modifier else Modifier.resaltado(),
-                    fondo = extra.ok, letra = extra.okTexto,
-                )
-                BotonGrande(
-                    "Me he perdido",
-                    { if (tocaPerdido) perdido = true },
-                    if (tocaPerdido) Modifier.resaltado() else Modifier,
-                    fondo = extra.ayuda, letra = extra.ayudaTexto,
-                )
+                // Los botones van fijos abajo (botonesViaje)
             }
         }
     }
@@ -335,13 +356,15 @@ private fun PracticaViaje(repo: Repositorio, voz: Voz, salir: () -> Unit) {
 private fun PracticaCrearRuta(repo: Repositorio, voz: Voz, salir: () -> Unit) {
     val ajustes = repo.ajustes ?: Ajustes()
     val extra = LocalExtra.current
-    // Fases: 0 nueva ruta, 1 origen, 2 destino, 3 itinerario y guardar, 4 nombre y dibujo, 5 fin
+    // Fases: 0 nueva ruta, 1 origen, 2 destino, 3 itinerario y guardar, 4 nombre y dibujo,
+    //        5 indicaciones propias (opcionales), 6 fin
     var fase by remember { mutableIntStateOf(0) }
     var origen by remember { mutableStateOf<Direccion?>(null) }
     var destino by remember { mutableStateOf<Direccion?>(null) }
     var itinerario by remember { mutableStateOf<Itinerario?>(null) }
     var nombre by remember { mutableStateOf("") }
     var icono by remember { mutableStateOf(IconoRuta.LUGAR) }
+    var indicaciones by remember { mutableStateOf(emptyList<Indicacion>()) }
     // Antes de crear: 0 abrir «Apoyo» manteniendo pulsado, 1 tocar «Crear o cambiar rutas», 2 hecho
     var entrada by remember { mutableIntStateOf(0) }
     var aviso by remember { mutableStateOf("") }
@@ -353,7 +376,8 @@ private fun PracticaCrearRuta(repo: Repositorio, voz: Voz, salir: () -> Unit) {
         1 -> "Escribe desde dónde sales: una calle o una estación de Metro. Si es una calle, toca tu calle y escribe el número."
         2 -> "Ahora escribe a dónde vas: una calle o una estación de Metro."
         3 -> "Este es tu camino: qué estación, qué línea y dónde bajarte. Míralo y toca «Guardar ruta»."
-        4 -> "Puedes cambiar el nombre de la ruta y elegir un dibujo para reconocerla. Después toca «Listo»."
+        4 -> "Puedes cambiar el nombre de la ruta y elegir un dibujo para reconocerla. Después toca «Siguiente»."
+        5 -> "¿Hay algún sitio sin carteles? Por ejemplo, la salida buena. Añade una frase, una foto o las dos. Si no hace falta, toca «Listo»."
         else -> "Has terminado la práctica."
     }
 
@@ -404,10 +428,18 @@ private fun PracticaCrearRuta(repo: Repositorio, voz: Voz, salir: () -> Unit) {
             }
             fase == 4 -> {
                 PersonalizarRuta(nombre, { nombre = it }, icono, { icono = it }, Modifier.resaltado())
-                BotonGrande("Listo", {
+                BotonGrande("Siguiente", {
                     nombre = nombre.trim().ifBlank { nombrePorDefecto(o, d) }
                     fase = 5
                 }, fondo = extra.ok, letra = extra.okTexto)
+            }
+            fase == 5 -> {
+                // Los mismos momentos que tendrá la ruta de verdad: antes de entrar, transbordos y al salir
+                val momentos = Ruta("practica", nombre, pasos = itinerario?.pasos().orEmpty()).momentos()
+                Column(Modifier.resaltado()) {
+                    EditorIndicaciones(repo, momentos, indicaciones, cambiar = { indicaciones = it })
+                }
+                BotonGrande("Listo", { fase = 6 }, fondo = extra.ok, letra = extra.okTexto)
             }
             else -> {
                 Felicitacion("Has creado la ruta «$nombre».")
@@ -416,7 +448,7 @@ private fun PracticaCrearRuta(repo: Repositorio, voz: Voz, salir: () -> Unit) {
                     repo.guardarRuta(
                         Ruta(
                             id = "r" + UUID.randomUUID(), nombre = nombre, origen = o, destino = d,
-                            icono = icono, pasos = itinerario?.pasos().orEmpty(),
+                            icono = icono, pasos = itinerario?.pasos().orEmpty(), indicaciones = indicaciones,
                         )
                     )
                     salir()
@@ -435,7 +467,7 @@ private fun PracticaCrearRuta(repo: Repositorio, voz: Voz, salir: () -> Unit) {
 private fun PracticaAjustes(repo: Repositorio, voz: Voz, salir: () -> Unit) {
     val guardados = repo.ajustes ?: Ajustes()
     var borrador by remember { mutableStateOf(guardados) }
-    // Fases: 0 letra, 1 contraste, 2 guardar
+    // Fases: 0 letra, 1 colores, 2 contraste, 3 guardar
     var fase by remember { mutableIntStateOf(0) }
     // Antes: 0 abrir «Apoyo» manteniendo pulsado, 1 tocar «Ajustes», 2 hecho
     var entrada by remember { mutableIntStateOf(0) }
@@ -444,7 +476,8 @@ private fun PracticaAjustes(repo: Repositorio, voz: Voz, salir: () -> Unit) {
         entrada == 0 -> "Los ajustes están en «Apoyo». ${comoAbrirApoyo(guardados)}"
         entrada == 1 -> "Muy bien. Ahora toca «Ajustes»."
         fase == 0 -> "Toca el tamaño de letra que lees mejor."
-        fase == 1 -> "Mira cómo ha cambiado. Ahora toca los colores que ves mejor."
+        fase == 1 -> "Mira cómo ha cambiado. Ahora toca los colores que más te gustan."
+        fase == 2 -> "¿Lees bien? Si te cuesta, toca «Más contraste». Si no, toca «Normal»."
         else -> "¿Te gusta así? Toca «Guardar» para quedártelo."
     }
 
@@ -470,14 +503,31 @@ private fun PracticaAjustes(repo: Repositorio, voz: Voz, salir: () -> Unit) {
                         }
                     }
                     1 -> Column(Modifier.resaltado(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        // Los mismos temas que en Ajustes, cada uno con su muestra de color
+                        TemaColor.entries.forEach { t ->
+                            BotonOpcion(
+                                elegido = borrador.tema == t,
+                                onClick = { borrador = borrador.copy(tema = t); fase = 2 },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Box(
+                                    Modifier.size(36.dp).clip(CircleShape).background(fondoIcono(t, oscuro = false)),
+                                    contentAlignment = Alignment.Center,
+                                ) { Box(Modifier.size(18.dp).clip(CircleShape).background(esquema(t, oscuro = false).primary)) }
+                                Spacer(Modifier.size(12.dp))
+                                Text(t.etiqueta, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
+                    2 -> Column(Modifier.resaltado(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         BotonOpcion(
                             elegido = !borrador.altoContraste,
-                            onClick = { borrador = borrador.copy(altoContraste = false); fase = 2 },
+                            onClick = { borrador = borrador.copy(altoContraste = false); fase = 3 },
                             modifier = Modifier.fillMaxWidth(),
-                        ) { Text("Colores suaves", style = MaterialTheme.typography.labelLarge) }
+                        ) { Text("Normal", style = MaterialTheme.typography.labelLarge) }
                         BotonOpcion(
                             elegido = borrador.altoContraste,
-                            onClick = { borrador = borrador.copy(altoContraste = true); fase = 2 },
+                            onClick = { borrador = borrador.copy(altoContraste = true); fase = 3 },
                             modifier = Modifier.fillMaxWidth(),
                         ) { Text("Más contraste", style = MaterialTheme.typography.labelLarge) }
                     }
@@ -490,7 +540,7 @@ private fun PracticaAjustes(repo: Repositorio, voz: Voz, salir: () -> Unit) {
                         BotonBorde("Probar otra vez", { fase = 0 }, Modifier.fillMaxWidth())
                         BotonBorde("Salir sin guardar", salir, Modifier.fillMaxWidth())
                         Text(
-                            "La voz y el contacto se cambian en «Apoyo» → «Ajustes».",
+                            "La voz, la pantalla clara u oscura, las paradas, el confeti y tu contacto se cambian en «Apoyo» → «Ajustes».",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
