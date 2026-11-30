@@ -1,8 +1,7 @@
-# RDM
+# SENDA
 
 ## ¿Qué es?
-
-`RDM` (*Rutas de Metro*) como nombre interno del proyecto.  
+ 
 `Senda` como nombre comercial.
 
 Aplicación destinada a personas con discapacidad intelectual que permite desplazarse por la red metropolitana de Madrid, ofreciendo asistencia durante el trayecto para evitar que se pierdan y ayudarles a llegar puntualmente en la medida de lo posible.
