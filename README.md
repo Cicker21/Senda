@@ -64,7 +64,9 @@ Tal como su nombre indica es un punto de inicio, será una actividad vacía inic
 ### guia.kt
 Dependiendo del tipo de usuario, y mediante un formulario, se determinará que ajustes son mejores para el usuario final. (Problemas de visión)
 ### main.kt
-Mostrará un menu scrolleable, con todos los presets de viajes, ajustes, etc.
+Menú principal con las rutas guardadas (se desplaza si hay muchas). Arriba, fijos:
+- **Ayuda**: prácticas interactivas para aprender a usar Senda (hacer un viaje, crear una ruta, letra y colores).
+- **Apoyo**: para la persona de apoyo (crear o cambiar rutas y Ajustes). Se abre manteniéndolo pulsado; el tiempo se elige en Ajustes.
 ### creador.kt
 Formulario creador de viajes: solo se pide el origen y después el destino. Solo se pueden elegir sitios reales del callejero: direcciones (calle y número de portal) o estaciones de Metro y Metro Ligero.
 
@@ -85,6 +87,8 @@ Al guardar, el itinerario se convierte en los pasos del viaje. Subirse y bajarse
 | **Aviso rojo**: «Siguiente: Bilbao. Prepárate, ahí te bajas» | Fondo rojo |
 
 Solo los avisos llevan el fondo de color. Las frases nunca dan por hecho dónde está la persona: siempre dicen a qué estación va. En la guía y en Ajustes se elige si se ven **todas las paradas** o **solo subir, bajar y transbordos**. Los avisos amarillo y rojo se ven siempre.
+
+**Indicaciones propias.** Después de guardar la ruta, la persona de apoyo puede añadir indicaciones donde no hay carteles: **antes de entrar** en el Metro, en cada **transbordo** y **al salir**. Cada una es una frase corta, una foto del sitio o las dos (la foto es opcional). En el viaje aparecen solas en su sitio, como un paso más. Se guardan aparte del itinerario, así que no se pierden si se vuelve a calcular la ruta.
 ### orquestador.kt
 Se encarga de la parte importante del proyecto, revisar los datos y dibujar el trayecto parada por parada, con ayudas visuales.
 
