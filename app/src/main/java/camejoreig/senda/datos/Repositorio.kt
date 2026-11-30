@@ -174,6 +174,11 @@ class Repositorio(private val ctx: Context) {
                 p.direccion?.let { put("direccion", it) }
             }
         }))
+        .put("indicaciones", JSONArray(r.indicaciones.map { i ->
+            JSONObject().put("momento", i.momento.tipo.name).put("numero", i.momento.numero)
+                .put("texto", i.texto).put("icono", i.icono.name)
+                .apply { i.foto?.let { put("foto", it) } }
+        }))
 
     private fun direccionAJson(d: Direccion) = JSONObject()
         .put("nombre", d.nombre).put("numero", d.numero).put("municipio", d.municipio)
@@ -194,6 +199,7 @@ class Repositorio(private val ctx: Context) {
 
     private fun rutaDesdeJson(o: JSONObject): Ruta {
         val pasos = o.optJSONArray("pasos") ?: JSONArray()
+        val indicaciones = o.optJSONArray("indicaciones") ?: JSONArray() // las rutas antiguas no tienen
         return Ruta(
             id = o.getString("id"),
             nombre = o.getString("nombre"),
@@ -213,6 +219,18 @@ class Repositorio(private val ctx: Context) {
                     estacion = if (p.has("estacion")) p.getString("estacion") else null,
                     direccion = if (p.has("direccion")) p.getString("direccion") else null,
                 )
+            },
+            // Si alguna indicación está dañada, se salta solo esa
+            indicaciones = (0 until indicaciones.length()).mapNotNull { k ->
+                runCatching {
+                    val i = indicaciones.getJSONObject(k)
+                    Indicacion(
+                        momento = Momento(TipoMomento.valueOf(i.getString("momento")), i.optInt("numero")),
+                        texto = i.getString("texto"),
+                        icono = runCatching { Icono.valueOf(i.getString("icono")) }.getOrDefault(Icono.CAMINAR),
+                        foto = if (i.has("foto")) i.getString("foto") else null,
+                    )
+                }.getOrNull()
             },
         )
     }

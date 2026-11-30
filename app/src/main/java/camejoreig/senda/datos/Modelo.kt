@@ -50,6 +50,7 @@ data class Paso(
     val linea: Linea? = null,   // línea de Metro de este paso (para su color), si tiene
     val estacion: String? = null, // estación de este paso; en las paradas, la próxima a la que llega el tren
     val direccion: String? = null, // dirección del tren (lo que pone en el andén y en el tren): "Argüelles"
+    val propia: Boolean = false,   // indicación añadida por la persona de apoyo (no calculada)
 )
 
 /**
@@ -127,6 +128,10 @@ data class Ruta(
     // Pasos del viaje. Se generan con el itinerario al guardar la ruta (ver Itinerario.kt).
     // En las rutas antiguas son los que se escribieron a mano: no se editan, pero se conservan.
     val pasos: List<Paso> = emptyList(),
+    // Indicaciones propias (texto y foto) que añade la persona de apoyo en los momentos sin
+    // carteles: antes de entrar en el Metro, en los transbordos y al salir. Se guardan aparte de
+    // los pasos calculados para no perderlas si se vuelve a calcular el itinerario.
+    val indicaciones: List<Indicacion> = emptyList(),
 ) {
     /** El icono elegido o, si no hay, uno que se propone según el destino. */
     val iconoVisible: IconoRuta get() = icono ?: iconoPorDefecto(destino)
@@ -135,11 +140,59 @@ data class Ruta(
      * Pasos que se enseñan durante el viaje. Si la ruta no tiene pasos propios, se usan
      * dos pasos básicos con las direcciones, hasta que se generen a partir de los datos del Metro.
      */
-    fun pasosViaje(): List<Paso> = pasos.ifEmpty {
+    fun pasosViaje(): List<Paso> = conIndicaciones(pasos.ifEmpty {
         listOfNotNull(
             origen?.let { Paso("Sales de ${it.corta}.", if (it.esEstacion) Icono.TREN else Icono.CASA) },
             destino?.let { Paso("Vas a ${it.corta}.", if (it.esEstacion) Icono.TREN else Icono.TRABAJO) },
         )
+    })
+
+    /** Momentos de esta ruta en los que se pueden añadir indicaciones, con el nombre de su estación. */
+    fun momentos(): List<Pair<Momento, String>> = buildList {
+        val entrada = pasos.firstOrNull { it.icono == Icono.TORNO }
+        if (entrada != null) add(Momento(TipoMomento.ANTES_DE_ENTRAR) to (entrada.estacion ?: ""))
+        pasos.filter { it.tipo == TipoPaso.TRANSBORDO }.forEachIndexed { k, p ->
+            add(Momento(TipoMomento.TRANSBORDO, k + 1) to (p.estacion ?: ""))
+        }
+        val salida = pasos.lastOrNull { it.esSalidaDeEstacion }
+        if (salida != null) add(Momento(TipoMomento.AL_SALIR) to (salida.estacion ?: ""))
+    }
+
+    /**
+     * Mete las indicaciones propias en su sitio dentro de los pasos calculados:
+     *   - Antes de entrar: justo antes de «Entra en la estación… pasa el torno».
+     *   - Transbordo n: justo después del paso que dice dónde cambiar de línea (para explicar los pasillos).
+     *   - Al salir: justo después de «Sal de la estación de…» (antes de ir andando al destino).
+     * Si la ruta no tiene ese momento (p. ej., rutas antiguas escritas a mano), van al principio o al final.
+     */
+    private fun conIndicaciones(base: List<Paso>): List<Paso> {
+        if (indicaciones.isEmpty()) return base
+        fun de(m: Momento) = indicaciones.filter { it.momento == m }.map { it.comoPaso() }
+        val antes = Momento(TipoMomento.ANTES_DE_ENTRAR)
+        val alSalir = Momento(TipoMomento.AL_SALIR)
+        val resultado = mutableListOf<Paso>()
+        val puestas = mutableSetOf<Momento>()
+        val ultimaSalida = base.indexOfLast { it.esSalidaDeEstacion }
+        var transbordo = 0
+        base.forEachIndexed { k, p ->
+            if (p.icono == Icono.TORNO && antes !in puestas) {
+                resultado += de(antes); puestas += antes
+            }
+            resultado += p
+            if (p.tipo == TipoPaso.TRANSBORDO) {
+                transbordo++
+                val m = Momento(TipoMomento.TRANSBORDO, transbordo)
+                resultado += de(m); puestas += m
+            }
+            if (k == ultimaSalida) {
+                resultado += de(alSalir); puestas += alSalir
+            }
+        }
+        // Las que no han encontrado su sitio: las de antes de entrar, al principio; el resto, al final
+        val sinSitio = indicaciones.filter { it.momento !in puestas }
+        val alPrincipio = sinSitio.filter { it.momento.tipo == TipoMomento.ANTES_DE_ENTRAR }.map { it.comoPaso() }
+        val alFinal = sinSitio.filter { it.momento.tipo != TipoMomento.ANTES_DE_ENTRAR }.map { it.comoPaso() }
+        return alPrincipio + resultado + alFinal
     }
 
     /**
@@ -149,6 +202,35 @@ data class Ruta(
     fun pasosVisibles(verParadas: Boolean): List<IndexedValue<Paso>> =
         pasosViaje().withIndex().filter { verParadas || !it.value.tipo.esParadaIntermedia }
 }
+
+/** En qué parte del viaje va una indicación propia. */
+enum class TipoMomento { ANTES_DE_ENTRAR, TRANSBORDO, AL_SALIR }
+
+/** Momento concreto del viaje. En los transbordos, [numero] dice cuál (1 = el primero). */
+data class Momento(val tipo: TipoMomento, val numero: Int = 0) {
+    /** Título para la pantalla de la persona de apoyo: «Antes de entrar en Plaza de España». */
+    fun titulo(estacion: String) = when (tipo) {
+        TipoMomento.ANTES_DE_ENTRAR -> "Antes de entrar en $estacion"
+        TipoMomento.TRANSBORDO -> "Al cambiar de línea en $estacion"
+        TipoMomento.AL_SALIR -> "Al salir de $estacion"
+    }
+}
+
+/**
+ * Indicación propia que añade la persona de apoyo: una frase corta y, si quiere, una foto
+ * del sitio (la salida buena, el pasillo del transbordo, la puerta del trabajo...).
+ */
+data class Indicacion(
+    val momento: Momento,
+    val texto: String,
+    val icono: Icono = Icono.CAMINAR,
+    val foto: String? = null,
+) {
+    fun comoPaso() = Paso(texto, icono, foto, propia = true)
+}
+
+/** «Sal de la estación de…»: el paso de salir del Metro (no el de bajarse del tren). */
+val Paso.esSalidaDeEstacion get() = icono == Icono.SALIDA && tipo == TipoPaso.NORMAL && estacion != null
 
 /** Icono que se propone para una ruta: el del Metro si se va a una estación; si no, uno genérico. */
 fun iconoPorDefecto(destino: Direccion?) = if (destino?.esEstacion == true) IconoRuta.METRO else IconoRuta.LUGAR
