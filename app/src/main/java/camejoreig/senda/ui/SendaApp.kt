@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import camejoreig.senda.Voz
 import camejoreig.senda.datos.Ajustes
 import camejoreig.senda.datos.DuracionCelebracion
+import camejoreig.senda.datos.IconoRuta
 import camejoreig.senda.datos.Repositorio
 import camejoreig.senda.datos.Ruta
 
@@ -40,7 +41,8 @@ sealed interface Pantalla {
     data object Viaje : Pantalla
     data object Perdido : Pantalla
     data object Personal : Pantalla
-    data object Llegada : Pantalla
+    /** [icono] = el dibujo de la ruta que se acaba de terminar (null si no se sabe). */
+    data class Llegada(val icono: IconoRuta?) : Pantalla
     data object Creador : Pantalla
     data class Editor(val ruta: Ruta, val esNueva: Boolean) : Pantalla
     data object CambiarAjustes : Pantalla
@@ -93,7 +95,11 @@ fun SendaApp(repo: Repositorio, voz: Voz) {
                 Pantalla.Viaje -> ViajeScreen(
                     repo = repo, voz = voz,
                     perdido = { pantalla = Pantalla.Perdido },
-                    llegada = { repo.terminar(); pantalla = Pantalla.Llegada },
+                    llegada = {
+                        // El dibujo se coge antes de terminar, que es cuando se olvida qué ruta era
+                        val icono = repo.viaje?.let { repo.ruta(it.rutaId) }?.iconoVisible
+                        repo.terminar(); pantalla = Pantalla.Llegada(icono)
+                    },
                     salir = { repo.terminar(); pantalla = Pantalla.Inicio },
                 )
                 Pantalla.Perdido -> PerdidoScreen(
@@ -102,7 +108,8 @@ fun SendaApp(repo: Repositorio, voz: Voz) {
                     personal = { pantalla = Pantalla.Personal },
                 )
                 Pantalla.Personal -> PersonalScreen(repo = repo, voz = voz, volver = { pantalla = Pantalla.Viaje })
-                Pantalla.Llegada -> LlegadaScreen(
+                is Pantalla.Llegada -> LlegadaScreen(
+                    icono = p.icono,
                     inicio = { pantalla = Pantalla.Inicio },
                     celebrar = repo.ajustes?.celebrar ?: true,
                     duracionMs = (repo.ajustes?.duracionCelebracion ?: DuracionCelebracion.CORTA).milisegundos,

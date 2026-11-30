@@ -23,6 +23,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -43,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import camejoreig.senda.Voz
 import camejoreig.senda.datos.Ajustes
 import camejoreig.senda.datos.Icono
+import camejoreig.senda.datos.IconoRuta
 import camejoreig.senda.datos.Paso
 import camejoreig.senda.datos.Repositorio
 import camejoreig.senda.datos.TipoPaso
@@ -245,11 +247,22 @@ fun PersonalScreen(repo: Repositorio, voz: Voz, volver: () -> Unit) {
 // Llegada
 // ---------------------------------------------------------------
 @Composable
-fun LlegadaScreen(inicio: () -> Unit, celebrar: Boolean = true, duracionMs: Int = 2000) {
+fun LlegadaScreen(icono: IconoRuta?, inicio: () -> Unit, celebrar: Boolean = true, duracionMs: Int = 2000) {
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Spacer(Modifier.weight(1f))
-        VisualPaso(Paso("", Icono.TRABAJO), tamano = 140.dp)
+        // El dibujo de la ruta (casa, médico...), el mismo que en el inicio; si no se sabe, una bandera de meta
+        Box(
+            Modifier.clip(RoundedCornerShape(20.dp)).background(LocalExtra.current.fondoIcono),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icono?.vector() ?: Icons.Filled.Flag,
+                contentDescription = icono?.etiqueta ?: "Meta",
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(16.dp).size(140.dp),
+            )
+        }
         Text("¡Has llegado!", style = MaterialTheme.typography.headlineMedium)
         Text("Lo has hecho tú.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.weight(1f))
