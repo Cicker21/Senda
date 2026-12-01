@@ -15,6 +15,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -160,7 +162,12 @@ private fun TarjetaTramo(t: Tramo) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     // Hueco fijo para el punto, así todos los nombres empiezan a la misma altura
                     Box(Modifier.size(16.dp), contentAlignment = Alignment.Center) {
-                        Box(Modifier.size(if (negrita) 16.dp else 10.dp).background(punto, CircleShape))
+                        if (k == t.estaciones.lastIndex - 1 && k > 0) {
+                            // Aviso «atento»: el mismo ojo que en el viaje, para no depender solo del color
+                            Icon(Icons.Filled.Visibility, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(16.dp))
+                        } else {
+                            Box(Modifier.size(if (negrita) 16.dp else 10.dp).background(punto, CircleShape))
+                        }
                     }
                     Spacer(Modifier.size(12.dp))
                     Text(

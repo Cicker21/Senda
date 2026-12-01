@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -18,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -58,6 +62,13 @@ fun estiloPaso(paso: Paso): EstiloPaso? {
     }
 }
 
+/** Dibujo de cada aviso: un ojo para «atento» y una campana sonando para «prepárate, bájate en la siguiente». */
+fun iconoAviso(tipo: TipoPaso): ImageVector? = when (tipo) {
+    TipoPaso.ATENTO -> Icons.Filled.Visibility
+    TipoPaso.PROXIMA_BAJADA -> Icons.Filled.NotificationsActive
+    else -> null
+}
+
 /** Texto del botón para avanzar, según lo que se acaba de hacer. */
 fun textoHecho(paso: Paso, ultimo: Boolean): String = when {
     ultimo -> "He llegado ✓"
@@ -88,10 +99,17 @@ fun CartelPaso(paso: Paso, modifier: Modifier = Modifier) {
                 Spacer(Modifier.size(16.dp))
             }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    estilo.rotulo, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.semantics { heading() },
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // Los avisos llevan además un dibujo propio: no se distinguen solo por el color
+                    iconoAviso(paso.tipo)?.let {
+                        Icon(it, contentDescription = null, modifier = Modifier.size(32.dp))
+                        Spacer(Modifier.size(8.dp))
+                    }
+                    Text(
+                        estilo.rotulo, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                }
                 paso.estacion?.let {
                     // En las paradas y avisos, la estación es la PRÓXIMA a la que llega el tren
                     val esProxima = paso.tipo == TipoPaso.PARADA || paso.tipo.esAviso
