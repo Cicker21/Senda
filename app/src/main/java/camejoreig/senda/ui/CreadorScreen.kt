@@ -233,17 +233,20 @@ private fun PantallaPersonalizar(repo: Repositorio, ruta: Ruta, cerrar: () -> Un
     var nombre by remember { mutableStateOf(ruta.nombre) }
     var icono by remember { mutableStateOf(ruta.iconoVisible) }
     var indicaciones by remember { mutableStateOf(ruta.indicaciones) }
+    var franjas by remember { mutableStateOf(ruta.franjas) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("¡Ruta guardada!", style = MaterialTheme.typography.headlineMedium)
         Text(ruta.resumen(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         PersonalizarRuta(nombre, { nombre = it }, icono, { icono = it })
         // Indicaciones propias (frase y/o foto) antes de entrar, en los transbordos y al salir: ver Indicaciones.kt
         EditorIndicaciones(repo, ruta.momentos(), indicaciones, cambiar = { indicaciones = it })
+        // Horas en las que la ruta sale la primera en Inicio: ver Horario.kt
+        EditorHorario(franjas, cambiar = { franjas = it })
         BotonGrande("Listo", {
             val o = ruta.origen
             val d = ruta.destino
             val porDefecto = if (o != null && d != null) nombrePorDefecto(o, d) else ruta.nombre
-            repo.guardarRuta(ruta.copy(nombre = nombre.trim().ifBlank { porDefecto }, icono = icono, indicaciones = indicaciones))
+            repo.guardarRuta(ruta.copy(nombre = nombre.trim().ifBlank { porDefecto }, icono = icono, indicaciones = indicaciones, franjas = franjas))
             cerrar()
         }, fondo = LocalExtra.current.ok, letra = LocalExtra.current.okTexto)
     }
