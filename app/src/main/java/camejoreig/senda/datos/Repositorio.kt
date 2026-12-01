@@ -179,6 +179,9 @@ class Repositorio(private val ctx: Context) {
                 .put("texto", i.texto).put("icono", i.icono.name)
                 .apply { i.foto?.let { put("foto", it) } }
         }))
+        .put("franjas", JSONArray(r.franjas.map { f ->
+            JSONObject().put("dias", JSONArray(f.dias.sorted())).put("desde", f.desde).put("hasta", f.hasta)
+        }))
 
     private fun direccionAJson(d: Direccion) = JSONObject()
         .put("nombre", d.nombre).put("numero", d.numero).put("municipio", d.municipio)
@@ -200,6 +203,7 @@ class Repositorio(private val ctx: Context) {
     private fun rutaDesdeJson(o: JSONObject): Ruta {
         val pasos = o.optJSONArray("pasos") ?: JSONArray()
         val indicaciones = o.optJSONArray("indicaciones") ?: JSONArray() // las rutas antiguas no tienen
+        val franjas = o.optJSONArray("franjas") ?: JSONArray() // ni estas
         return Ruta(
             id = o.getString("id"),
             nombre = o.getString("nombre"),
@@ -230,6 +234,13 @@ class Repositorio(private val ctx: Context) {
                         icono = runCatching { Icono.valueOf(i.getString("icono")) }.getOrDefault(Icono.CAMINAR),
                         foto = if (i.has("foto")) i.getString("foto") else null,
                     )
+                }.getOrNull()
+            },
+            franjas = (0 until franjas.length()).mapNotNull { k ->
+                runCatching {
+                    val f = franjas.getJSONObject(k)
+                    val dias = f.getJSONArray("dias")
+                    Franja((0 until dias.length()).map { dias.getInt(it) }.toSet(), f.getInt("desde"), f.getInt("hasta"))
                 }.getOrNull()
             },
         )

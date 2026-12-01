@@ -132,7 +132,12 @@ data class Ruta(
     // carteles: antes de entrar en el Metro, en los transbordos y al salir. Se guardan aparte de
     // los pasos calculados para no perderlas si se vuelve a calcular el itinerario.
     val indicaciones: List<Indicacion> = emptyList(),
+    // Horas en las que se suele hacer este viaje: a esas horas la ruta sale la primera en Inicio, resaltada
+    val franjas: List<Franja> = emptyList(),
 ) {
+    /** ¿Es ahora una de las horas de esta ruta? [dia]: 1 = lunes ... 7 = domingo; [minuto]: desde las 0:00. */
+    fun tocaAhora(dia: Int, minuto: Int) = franjas.any { it.incluye(dia, minuto) }
+
     /** El icono elegido o, si no hay, uno que se propone según el destino. */
     val iconoVisible: IconoRuta get() = icono ?: iconoPorDefecto(destino)
 
@@ -310,3 +315,51 @@ data class Ajustes(
     val celebrar: Boolean = true, // confeti al llegar al destino
     val duracionCelebracion: DuracionCelebracion = DuracionCelebracion.CORTA,
 )
+
+/**
+ * Horas en las que se suele hacer un viaje, por ejemplo «de lunes a viernes, de 7:30 a 9:30».
+ * [dias]: 1 = lunes ... 7 = domingo. [desde] y [hasta]: minutos desde las 0:00 ([hasta] no se incluye).
+ * Si [hasta] es antes que [desde], la franja cruza la medianoche (de 22:00 a 1:00):
+ * la parte de después de las 0:00 cuenta como del día en que empezó.
+ * No hay calendario de festivos: un festivo entre semana cuenta como un día más.
+ */
+data class Franja(val dias: Set<Int>, val desde: Int, val hasta: Int) {
+    fun incluye(dia: Int, minuto: Int): Boolean =
+        if (desde <= hasta) dia in dias && minuto >= desde && minuto < hasta
+        else (dia in dias && minuto >= desde) || (diaAnterior(dia) in dias && minuto < hasta)
+
+    /** «De lunes a viernes, de 7:30 a 9:30» */
+    fun texto() = "${textoDias(dias)}, de ${hora(desde)} a ${hora(hasta)}"
+
+    companion object {
+        val NOMBRES_DIAS = listOf("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
+        val LABORABLES = (1..5).toSet()
+        private fun diaAnterior(dia: Int) = (dia + 5) % 7 + 1
+        fun hora(minuto: Int) = "%d:%02d".format(minuto / 60, minuto % 60)
+        fun textoDias(dias: Set<Int>): String = when (dias) {
+            (1..7).toSet() -> "Todos los días"
+            LABORABLES -> "De lunes a viernes"
+            setOf(6, 7) -> "Sábados y domingos"
+            else -> dias.sorted().map { NOMBRES_DIAS[it - 1] }.let { n ->
+                if (n.size == 1) n[0] else n.dropLast(1).joinToString(", ") + " y " + n.last()
+            }.replaceFirstChar { it.uppercase() }
+        }
+    }
+}
+
+/**
+ * Rutas en el orden de Inicio: primero las que tocan ahora (en su orden de siempre) y luego el resto.
+ * El segundo valor dice si la ruta toca ahora, para resaltarla.
+ */
+fun ordenarParaAhora(rutas: List<Ruta>, dia: Int, minuto: Int): List<Pair<Ruta, Boolean>> {
+    val (ahora, resto) = rutas.partition { it.tocaAhora(dia, minuto) }
+    return ahora.map { it to true } + resto.map { it to false }
+}
+
+/** Día (1 = lunes ... 7 = domingo) y minuto del día según el reloj del móvil. */
+fun diaYMinutoActual(): Pair<Int, Int> {
+    val c = java.util.Calendar.getInstance()
+    // Calendar empieza la semana en domingo (1); aquí el lunes es 1
+    val dia = (c.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7 + 1
+    return dia to c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE)
+}
