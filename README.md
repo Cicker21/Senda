@@ -51,7 +51,8 @@ flowchart TD
     IT --> IV["ItinerarioVista.kt<br/>ver y guardar"]
     IV --> PR["PersonalizarRuta.kt<br/>nombre y dibujo"]
     PR --> IN["Indicaciones.kt<br/>frase y foto opcionales"]
-    IN --> AJ
+    IN --> HO["Horario.kt<br/>días y horas opcionales"]
+    HO --> AJ
 
     AJ -.->|ruta y pasos| V
     V --> CP["CartelPaso.kt<br/>líneas, paradas y avisos"]
@@ -71,7 +72,7 @@ Punto de inicio. Si es la primera vez abre la guía; si había un viaje a medias
 ### GuiaScreen.kt
 La primera vez, 7 preguntas sencillas eligen los ajustes que mejor van a cada persona: tamaño de letra, contraste, colores, dibujos grandes, voz, paradas y contacto. Se pueden cambiar después en Ajustes.
 ### InicioScreen.kt
-Menú principal con las rutas guardadas (se desplaza si hay muchas). Arriba, fijos:
+Menú principal con las rutas guardadas (se desplaza si hay muchas). Las rutas que tocan a esta hora (ver «Horas de la ruta») salen las primeras y resaltadas. Arriba, fijos:
 - **Ayuda**: prácticas interactivas para aprender a usar Senda (hacer un viaje, crear una ruta, letra y colores).
 - **Apoyo**: para la persona de apoyo (crear o cambiar rutas y Ajustes). Se abre manteniéndolo pulsado; el tiempo se elige en Ajustes.
 ### CreadorScreen.kt
@@ -96,6 +97,8 @@ Al guardar, el itinerario se convierte en los pasos del viaje. Subirse y bajarse
 Solo los avisos llevan el fondo de color. Las frases nunca dan por hecho dónde está la persona: siempre dicen a qué estación va. En la guía y en Ajustes se elige si se ven **todas las paradas** o **solo subir, bajar y transbordos**. Los avisos amarillo y rojo se ven siempre.
 
 **Indicaciones propias.** Después de guardar la ruta, la persona de apoyo puede añadir indicaciones donde no hay carteles: **antes de entrar** en el Metro, en cada **transbordo** y **al salir**. Cada una es una frase corta, una foto del sitio o las dos (la foto es opcional). En el viaje aparecen solas en su sitio, como un paso más. Se guardan aparte del itinerario, así que no se pierden si se vuelve a calcular la ruta.
+
+**Horas de la ruta.** La última opción al configurar una ruta es elegir los días y las horas en que se suele hacer (por ejemplo, al trabajo de lunes a viernes de 7:30 a 9:30). A esas horas la ruta sale la primera en el inicio, con el fondo un poco más oscuro, borde del color principal y la etiqueta «Para ahora». Se pueden poner varias franjas, o ninguna. No hay calendario de festivos: un festivo entre semana cuenta como un día más.
 ### Orquestador.kt
 La parte central: enseña el viaje paso a paso, con dibujo o foto, frase, colores de la línea y voz.
 - **Me he perdido**: calma, volver al último sitio conocido, una tarjeta para enseñar al personal del Metro, o avisar al contacto (llamar o WhatsApp). Solo se avisa si la persona lo pulsa.
