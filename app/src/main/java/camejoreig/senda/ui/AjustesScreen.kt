@@ -41,6 +41,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.shape.RoundedCornerShape
 import camejoreig.senda.Voz
 import camejoreig.senda.datos.Ajustes
 import camejoreig.senda.datos.AperturaApoyo
@@ -50,6 +53,8 @@ import camejoreig.senda.datos.ModoColor
 import camejoreig.senda.datos.Repositorio
 import camejoreig.senda.datos.TamanoLetra
 import camejoreig.senda.datos.TemaColor
+import camejoreig.senda.datos.VisionColor
+import camejoreig.senda.ui.theme.LocalExtra
 import camejoreig.senda.ui.theme.esquema
 import camejoreig.senda.ui.theme.fondoIcono
 
@@ -148,6 +153,22 @@ fun AjustesScreen(repo: Repositorio, voz: Voz, volver: () -> Unit) {
                 Etiqueta("Claro u oscuro")
                 Opciones(ModoColor.entries, a.modo, porFila = 3, elegir = { cambiar(a.copy(modo = it)) }) { m -> TextoOpcion(m.etiqueta) }
                 Interruptor("Más contraste", a.altoContraste) { cambiar(a.copy(altoContraste = it)) }
+                // Daltonismo: solo cambia los colores que avisan de algo; los colores de arriba se eligen igual
+                Etiqueta("Daltonismo")
+                Opciones(VisionColor.entries, a.visionColor, porFila = 2, elegir = { cambiar(a.copy(visionColor = it)) }) { v ->
+                    TextoOpcion(v.etiqueta)
+                }
+                Text(
+                    a.visionColor.explicacion + " Cambian los avisos y los botones de avanzar y de pedir ayuda.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                MuestraAvisos()
+                Text(
+                    "Android también tiene «Corrección de color» en Ajustes del móvil → Accesibilidad.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Interruptor("Dibujos grandes en el viaje", a.dibujosGrandes) { cambiar(a.copy(dibujosGrandes = it)) }
                 Interruptor("Celebrar al llegar (confeti)", a.celebrar) { cambiar(a.copy(celebrar = it)) }
                 // La duración solo se enseña si la celebración está puesta
@@ -197,6 +218,24 @@ fun AjustesScreen(repo: Repositorio, voz: Voz, volver: () -> Unit) {
                     TextoOpcion(o.etiqueta)
                 }
             }
+        }
+    }
+}
+
+/** Los cuatro colores que avisan de algo, para comprobar que se distinguen bien. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MuestraAvisos() {
+    val e = LocalExtra.current
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(
+            Triple("Avanzar", e.ok, e.okTexto), Triple("Pedir ayuda", e.ayuda, e.ayudaTexto),
+            Triple("Atento", e.preparar, e.prepararTexto), Triple("Bájate", e.bajar, e.bajarTexto),
+        ).forEach { (texto, fondo, letra) ->
+            Text(
+                texto, color = letra, style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(fondo).padding(horizontal = 14.dp, vertical = 10.dp),
+            )
         }
     }
 }
