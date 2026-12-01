@@ -1,8 +1,5 @@
 package camejoreig.senda.ui
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,9 +20,12 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -88,7 +88,10 @@ fun BotonMantener(
     segundos: Int = 2,
 ) {
     val duracionMs = segundos * 1000
-    val progreso = remember { Animatable(0f) }
+    // Progreso del relleno (0 a 1). Se calcula con el tiempo real y no con una animación:
+    // si el móvil tiene las animaciones quitadas o aceleradas (muchos Xiaomi con ahorro de batería),
+    // una animación terminaría al momento y «Apoyo» se abriría con un simple toque.
+    var progreso by remember { mutableFloatStateOf(0f) }
     val ambito = rememberCoroutineScope()
     val vibracion = LocalHapticFeedback.current
     // rememberUpdatedState: el gesto siempre llama a la versión más reciente de las funciones
@@ -103,7 +106,7 @@ fun BotonMantener(
             .clip(forma)
             .background(MaterialTheme.colorScheme.surface)
             // Relleno de progreso: una franja que crece con el valor de "progreso" (0 a 1)
-            .drawBehind { drawRect(relleno, size = Size(size.width * progreso.value, size.height)) }
+            .drawBehind { drawRect(relleno, size = Size(size.width * progreso, size.height)) }
             .border(2.dp, MaterialTheme.colorScheme.outline, forma)
             .semantics {
                 role = Role.Button
@@ -126,16 +129,21 @@ fun BotonMantener(
                     }
                     // Al poner el dedo empieza a llenarse; al llenarse del todo, se abre
                     val llenado: Job = ambito.launch {
-                        progreso.animateTo(1f, tween(duracionMs, easing = LinearEasing))
+                        // Cada fotograma mide cuánto tiempo real lleva el dedo encima
+                        val inicio = withFrameNanos { it }
+                        while (progreso < 1f) {
+                            val ahora = withFrameNanos { it }
+                            progreso = ((ahora - inicio) / 1_000_000f / duracionMs).coerceIn(0f, 1f)
+                        }
                         vibracion.performHapticFeedback(HapticFeedbackType.LongPress)
                         completar()
-                        progreso.snapTo(0f)
+                        progreso = 0f
                     }
                     waitForUpOrCancellation()
                     // Si se suelta antes de llenarse: se vacía y se avisa de cómo abrirlo
                     if (llenado.isActive) {
                         llenado.cancel()
-                        ambito.launch { progreso.animateTo(0f, tween(250)) }
+                        progreso = 0f
                         tocar()
                     }
                 }

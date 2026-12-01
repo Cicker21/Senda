@@ -1,15 +1,17 @@
 package camejoreig.senda.ui
 
 import android.provider.Settings
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
+import android.util.Log
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -72,12 +74,17 @@ fun Celebracion(activa: Boolean, duracionMs: Int, modifier: Modifier = Modifier)
     val vibracion = LocalHapticFeedback.current
     LaunchedEffect(Unit) { vibracion.performHapticFeedback(HapticFeedbackType.LongPress) }
 
-    // Si el móvil tiene las animaciones desactivadas, no se dibuja confeti
+    // Si el móvil tiene las animaciones quitadas (escala de animación 0), no se dibuja confeti:
+    // puede ser a propósito, para quien se marea con el movimiento. Ojo: algunos Xiaomi las quitan
+    // solos con el ahorro de batería. La pantalla de llegada se ve igual, solo falta el confeti.
     val contexto = LocalContext.current
     val hayAnimaciones = remember {
         Settings.Global.getFloat(contexto.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
     }
-    if (!hayAnimaciones) return
+    if (!hayAnimaciones) {
+        Log.i("Senda", "Confeti omitido: el móvil tiene las animaciones quitadas")
+        return
+    }
 
     val colores = listOf(MaterialTheme.colorScheme.primary, LocalExtra.current.ok, LocalExtra.current.fondoIcono)
     val trozos = remember {
@@ -98,12 +105,19 @@ fun Celebracion(activa: Boolean, duracionMs: Int, modifier: Modifier = Modifier)
     // Reloj de la animación en milisegundos: el tiempo elegido y, después, lo que tarda
     // el último trozo en llegar abajo
     val total = duracionMs + CAIDA_MAS_LENTA_MS + 200
-    val reloj = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { reloj.animateTo(total.toFloat(), tween(total, easing = LinearEasing)) }
-    if (reloj.value >= total) return
+    // Se mide con el tiempo real de cada fotograma, no con una animación, para que dure lo mismo
+    // aunque el móvil tenga las animaciones aceleradas (escala 0,5) o ralentizadas
+    var ms by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(Unit) {
+        val inicio = withFrameNanos { it }
+        while (ms < total) {
+            val ahora = withFrameNanos { it }
+            ms = (ahora - inicio) / 1_000_000f
+        }
+    }
+    if (ms >= total) return
 
     Canvas(modifier.fillMaxSize()) {
-        val ms = reloj.value
         val ancho = 8.dp.toPx()
         val alto = 5.dp.toPx()
         val radio = 3.5.dp.toPx()
