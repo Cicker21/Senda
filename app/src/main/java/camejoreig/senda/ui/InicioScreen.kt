@@ -41,6 +41,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Box
 import camejoreig.senda.datos.Ajustes
 import camejoreig.senda.datos.Repositorio
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import camejoreig.senda.datos.diaYMinutoActual
+import camejoreig.senda.datos.ordenarParaAhora
 import kotlinx.coroutines.delay
 
 /**
@@ -64,6 +71,16 @@ fun InicioScreen(
     // Cada toque corto en «Apoyo» suma 1: así el aviso se vuelve a enseñar aunque ya estuviera visible
     var toquesApoyo by remember { mutableIntStateOf(0) }
     var verAviso by remember { mutableIntStateOf(0) } // 0 = oculto
+
+    // Día y hora del móvil, para subir arriba las rutas que tocan ahora. Se mira cada 30 segundos
+    // mientras Inicio está abierto (y de nuevo cada vez que se vuelve a Inicio).
+    var ahora by remember { mutableStateOf(diaYMinutoActual()) }
+    LaunchedEffect(Unit) {
+        while (true) { delay(30_000); ahora = diaYMinutoActual() }
+    }
+    // Fondo de las rutas que tocan ahora: un poco más oscuro que el fondo y que el resto de rutas
+    val fondo = MaterialTheme.colorScheme.background
+    val fondoAhora = lerp(fondo, Color.Black, if (fondo.luminance() < 0.5f) 0.45f else 0.08f)
 
     LaunchedEffect(toquesApoyo) {
         if (toquesApoyo == 0) return@LaunchedEffect
@@ -127,12 +144,16 @@ fun InicioScreen(
                 }
             }
 
-            items(repo.rutas, key = { it.id }) { r ->
+            items(ordenarParaAhora(repo.rutas, ahora.first, ahora.second), key = { it.first.id }) { (r, tocaAhora) ->
                 OutlinedButton(
                     onClick = { empezar(r.id) },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp),
                     shape = RoundedCornerShape(20.dp),
-                    border = BorderStroke(2.dp, MaterialTheme.colorScheme.outline),
+                    // La que toca ahora: fondo más oscuro y borde más grueso del color principal
+                    border = if (tocaAhora) BorderStroke(4.dp, MaterialTheme.colorScheme.primary)
+                    else BorderStroke(2.dp, MaterialTheme.colorScheme.outline),
+                    colors = if (tocaAhora) ButtonDefaults.outlinedButtonColors(containerColor = fondoAhora)
+                    else ButtonDefaults.outlinedButtonColors(),
                     // Menos margen que un botón normal: con letra grande el nombre necesita el ancho
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                 ) {
@@ -149,6 +170,9 @@ fun InicioScreen(
                         }
                         Spacer(Modifier.size(12.dp))
                         Column(Modifier.weight(1f)) {
+                            if (tocaAhora) {
+                                Text("Para ahora", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                            }
                             // Con letra muy grande, si una palabra no cabe se parte con guion («Encarna-ción»)
                             Text(r.nombre, style = MaterialTheme.typography.titleLarge.copy(hyphens = Hyphens.Auto, lineBreak = LineBreak.Paragraph), color = MaterialTheme.colorScheme.onSurface)
                             Text(r.resumen(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
