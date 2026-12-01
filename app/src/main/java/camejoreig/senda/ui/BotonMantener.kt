@@ -8,6 +8,9 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -61,9 +64,10 @@ fun BotonIcono(texto: String, icono: ImageVector, onClick: () -> Unit, modifier:
         shape = RoundedCornerShape(16.dp),
         border = BorderStroke(2.dp, MaterialTheme.colorScheme.outline),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+        // Poco margen a los lados: con letra grande y pantalla pequeña la palabra tiene que caber entera
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
     ) {
-        Icon(icono, contentDescription = null, modifier = Modifier.size(24.dp))
-        Text(texto, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 8.dp))
+        IconoYTexto(icono, texto)
     }
 }
 
@@ -148,12 +152,31 @@ fun BotonMantener(
                     }
                 }
             }
-            .padding(horizontal = 14.dp, vertical = 6.dp),
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(icono, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(24.dp))
-            Text(texto, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-        }
+        IconoYTexto(icono, texto)
+    }
+}
+
+/**
+ * Icono y palabra de los botones de arriba. Si con letra muy grande no caben en una línea,
+ * la palabra baja debajo del icono entera, en vez de partirse letra a letra.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun IconoYTexto(icono: ImageVector, texto: String) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(
+            icono, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.size(24.dp).align(Alignment.CenterVertically),
+        )
+        Text(
+            texto, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.align(Alignment.CenterVertically),
+        )
     }
 }

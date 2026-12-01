@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,6 +30,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import camejoreig.senda.Voz
@@ -73,12 +76,14 @@ fun InicioScreen(
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         // ----- Barra fija de arriba -----
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            BotonIcono("Ayuda", Icons.AutoMirrored.Filled.Help, abrirAyuda)
-            Spacer(Modifier.weight(1f))
+            // Mitad del ancho para cada botón: con letra grande ninguno deja sin sitio al otro
+            BotonIcono("Ayuda", Icons.AutoMirrored.Filled.Help, abrirAyuda, Modifier.weight(1f))
+            Spacer(Modifier.size(12.dp))
             // El tiempo que hay que mantenerlo se elige en Ajustes (0 = un toque normal)
             BotonMantener(
                 "Apoyo", Icons.Filled.Lock,
                 alCompletar = abrirApoyo, alTocar = { toquesApoyo++ },
+                modifier = Modifier.weight(1f),
                 segundos = ajustes.aperturaApoyo.segundos,
             )
         }
@@ -128,6 +133,8 @@ fun InicioScreen(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp),
                     shape = RoundedCornerShape(20.dp),
                     border = BorderStroke(2.dp, MaterialTheme.colorScheme.outline),
+                    // Menos margen que un botón normal: con letra grande el nombre necesita el ancho
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                 ) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         // Dibujo elegido para la ruta (casa, trabajo, médico...)
@@ -137,12 +144,13 @@ fun InicioScreen(
                         ) {
                             Icon(
                                 r.iconoVisible.vector(), contentDescription = r.iconoVisible.etiqueta,
-                                tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(16.dp).size(40.dp),
+                                tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(12.dp).size(40.dp),
                             )
                         }
-                        Spacer(Modifier.size(16.dp))
-                        Column {
-                            Text(r.nombre, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+                        Spacer(Modifier.size(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            // Con letra muy grande, si una palabra no cabe se parte con guion («Encarna-ción»)
+                            Text(r.nombre, style = MaterialTheme.typography.titleLarge.copy(hyphens = Hyphens.Auto, lineBreak = LineBreak.Paragraph), color = MaterialTheme.colorScheme.onSurface)
                             Text(r.resumen(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
