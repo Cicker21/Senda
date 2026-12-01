@@ -106,7 +106,9 @@ La parte central: enseña el viaje paso a paso, con dibujo o foto, frase, colore
 ### AyudaScreen.kt
 Prácticas interactivas, sin salir de la app y sin guardar nada si no se quiere: hacer un viaje de prueba, crear una ruta y elegir letra y colores.
 ### AjustesScreen.kt
-Letra, colores (melocotón, azul, salvia, lavanda), pantalla clara u oscura o según el móvil, más contraste, dibujos grandes, voz, paradas, confeti, contacto y tiempo para abrir «Apoyo».
+Letra, colores (melocotón, azul, salvia, lavanda), pantalla clara u oscura o según el móvil, más contraste, daltonismo, dibujos grandes, voz, paradas, confeti, contacto y tiempo para abrir «Apoyo».
+
+**Daltonismo.** Ninguno, rojo y verde (protanopía y deuteranopía), azul y amarillo (tritanopía) o visión sin colores (acromatopsia). Solo cambian los colores que avisan de algo: el botón de avanzar, el de pedir ayuda y los avisos «atento» y «bájate en la siguiente». El tema, claro u oscuro y «Más contraste» se siguen eligiendo igual. Los colores se comprobaron simulando cada tipo de daltonismo (en `VisionColorTest`) y todos los textos tienen un contraste de 4,5 : 1 o más. Además, los avisos llevan siempre su propio dibujo (un ojo y una campana), así que nunca se distinguen solo por el color. Android también tiene «Corrección de color» en Accesibilidad.
 
 ## Características
 - Android 7.0 o superior (API 24). Compilada para API 37.
