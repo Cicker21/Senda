@@ -65,6 +65,7 @@ import camejoreig.senda.datos.Repositorio
 import camejoreig.senda.datos.Ruta
 import camejoreig.senda.datos.TamanoLetra
 import camejoreig.senda.datos.TemaColor
+import camejoreig.senda.datos.VisionColor
 import camejoreig.senda.datos.TipoPaso
 import camejoreig.senda.datos.iconoPorDefecto
 import camejoreig.senda.datos.nombrePorDefecto
@@ -90,7 +91,7 @@ import java.util.UUID
  *   2. Crear una ruta   -> abre «Apoyo», elige origen y destino (calle o estación), ve el itinerario,
  *                          ponle nombre y dibujo, añade indicaciones propias y las horas en que se suele
  *                          hacer (las dos opcionales) y decide si guardarla.
- *   3. Letra y colores  -> abre «Apoyo» y prueba tamaño de letra, colores y contraste;
+ *   3. Letra y colores  -> abre «Apoyo» y prueba tamaño de letra, colores, contraste y daltonismo;
  *                          al final decide si guardarlos.
  */
 
@@ -472,7 +473,7 @@ private fun PracticaCrearRuta(repo: Repositorio, voz: Voz, salir: () -> Unit) {
 private fun PracticaAjustes(repo: Repositorio, voz: Voz, salir: () -> Unit) {
     val guardados = repo.ajustes ?: Ajustes()
     var borrador by remember { mutableStateOf(guardados) }
-    // Fases: 0 letra, 1 colores, 2 contraste, 3 guardar
+    // Fases: 0 letra, 1 colores, 2 contraste, 3 daltonismo, 4 guardar
     var fase by remember { mutableIntStateOf(0) }
     // Antes: 0 abrir «Apoyo» manteniendo pulsado, 1 tocar «Ajustes», 2 hecho
     var entrada by remember { mutableIntStateOf(0) }
@@ -483,6 +484,7 @@ private fun PracticaAjustes(repo: Repositorio, voz: Voz, salir: () -> Unit) {
         fase == 0 -> "Toca el tamaño de letra que lees mejor."
         fase == 1 -> "Mira cómo ha cambiado. Ahora toca los colores que más te gustan."
         fase == 2 -> "¿Lees bien? Si te cuesta, toca «Más contraste». Si no, toca «Normal»."
+        fase == 3 -> "¿Ves bien los cuatro colores de los avisos? Si alguno se parece a otro, prueba un tipo de daltonismo. Después toca «Siguiente»."
         else -> "¿Te gusta así? Toca «Guardar» para quedártelo."
     }
 
@@ -535,6 +537,17 @@ private fun PracticaAjustes(repo: Repositorio, voz: Voz, salir: () -> Unit) {
                             onClick = { borrador = borrador.copy(altoContraste = true); fase = 3 },
                             modifier = Modifier.fillMaxWidth(),
                         ) { Text("Más contraste", style = MaterialTheme.typography.labelLarge) }
+                    }
+                    3 -> Column(Modifier.resaltado(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        MuestraAvisos()
+                        VisionColor.entries.forEach { v ->
+                            BotonOpcion(
+                                elegido = borrador.visionColor == v,
+                                onClick = { borrador = borrador.copy(visionColor = v) },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) { Text(v.etiqueta, style = MaterialTheme.typography.labelLarge) }
+                        }
+                        BotonGrande("Siguiente", { fase = 4 }, fondo = LocalExtra.current.ok, letra = LocalExtra.current.okTexto)
                     }
                     else -> {
                         Text("Así se verá Senda.", style = MaterialTheme.typography.headlineSmall)

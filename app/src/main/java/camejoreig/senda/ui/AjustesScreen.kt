@@ -225,7 +225,7 @@ fun AjustesScreen(repo: Repositorio, voz: Voz, volver: () -> Unit) {
 /** Los cuatro colores que avisan de algo, para comprobar que se distinguen bien. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MuestraAvisos() {
+fun MuestraAvisos() {
     val e = LocalExtra.current
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(
