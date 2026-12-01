@@ -1,6 +1,13 @@
 package camejoreig.senda.ui
 
+import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -105,14 +112,33 @@ fun EditorIndicaciones(
     }
 }
 
-/** Una indicación ya añadida: su foto o dibujo, la frase y el botón de borrar. */
+/**
+ * Una indicación ya añadida. Con foto: la foto arriba a todo el ancho y debajo la frase.
+ * Sin foto: el dibujo pequeño a la izquierda y la frase al lado. El botón de borrar siempre abajo a la derecha.
+ */
 @Composable
 private fun FilaIndicacion(ind: Indicacion, borrar: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        VisualPaso(Paso(ind.texto, ind.icono, ind.foto), tamano = 40.dp)
-        Spacer(Modifier.size(12.dp))
-        Text(ind.texto.ifBlank { "(solo foto)" }, modifier = Modifier.weight(1f))
-        TextButton(onClick = borrar) { Text("Borrar", color = MaterialTheme.colorScheme.error) }
+    // La foto se lee del disco solo cuando cambia
+    val foto = remember(ind.foto) {
+        ind.foto?.let { runCatching { BitmapFactory.decodeFile(it)?.asImageBitmap() }.getOrNull() }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (foto != null) {
+            Image(
+                bitmap = foto,
+                contentDescription = "Foto del sitio",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxWidth().height(160.dp).clip(RoundedCornerShape(20.dp)),
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (foto == null) {
+                VisualPaso(Paso(ind.texto, ind.icono, null), tamano = 32.dp)
+                Spacer(Modifier.size(12.dp))
+            }
+            Text(ind.texto.ifBlank { "(solo foto)" }, modifier = Modifier.weight(1f))
+            TextButton(onClick = borrar) { Text("Borrar", color = MaterialTheme.colorScheme.error) }
+        }
     }
 }
 
