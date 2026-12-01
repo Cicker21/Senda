@@ -139,6 +139,7 @@ class Repositorio(private val ctx: Context) {
         .put("modo", a.modo.name)
         .put("celebrar", a.celebrar)
         .put("duracionCelebracion", a.duracionCelebracion.name)
+        .put("visionColor", a.visionColor.name)
 
     private fun ajustesDesdeJson(o: JSONObject): Ajustes {
         val c = o.optJSONObject("contacto")
@@ -156,6 +157,7 @@ class Repositorio(private val ctx: Context) {
             celebrar = o.optBoolean("celebrar", true), // si no está guardado (versión antigua), sí
             duracionCelebracion = runCatching { DuracionCelebracion.valueOf(o.getString("duracionCelebracion")) }
                 .getOrDefault(DuracionCelebracion.CORTA),
+            visionColor = runCatching { VisionColor.valueOf(o.getString("visionColor")) }.getOrDefault(VisionColor.NORMAL),
         )
     }
 

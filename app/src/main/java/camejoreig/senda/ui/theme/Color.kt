@@ -5,6 +5,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import camejoreig.senda.datos.TemaColor
+import camejoreig.senda.datos.VisionColor
 
 /*
  * Colores de Senda.
@@ -185,8 +186,12 @@ fun fondoIcono(tema: TemaColor, oscuro: Boolean): Color = when (tema) {
     TemaColor.LAVANDA -> if (oscuro) Color(0xFF322A47) else Color(0xFFE7DFF5)
 }
 
-/** Verde y naranja fijos (iguales en todos los temas). El naranja claro se oscureció para llegar a 5,1 : 1. */
-fun coloresExtra(tema: TemaColor, oscuro: Boolean, contraste: Boolean): ColoresExtra = when {
+/**
+ * Verde y naranja fijos (iguales en todos los temas). El naranja claro se oscureció para llegar a 5,1 : 1.
+ * Si la persona ve los colores distinto ([vision]), se usan los colores de [coloresVision].
+ */
+fun coloresExtra(tema: TemaColor, oscuro: Boolean, contraste: Boolean, vision: VisionColor = VisionColor.NORMAL): ColoresExtra = when {
+    vision != VisionColor.NORMAL -> coloresVision(vision, oscuro, fondoIcono(tema, oscuro))
     oscuro && contraste -> ColoresExtra(
         Color(0xFF3DDC84), Color.Black, Color(0xFFFFA040), Color.Black, fondoIcono(tema, true),
         preparar = Color(0xFFFFE14D), prepararTexto = Color.Black, bajar = Color(0xFFFF5A5A), bajarTexto = Color.Black,
@@ -202,6 +207,41 @@ fun coloresExtra(tema: TemaColor, oscuro: Boolean, contraste: Boolean): ColoresE
     else -> ColoresExtra(
         Color(0xFF157A46), Color.White, Color(0xFFB35200), Color.White, fondoIcono(tema, false),
         preparar = Color(0xFFF2C200), prepararTexto = Color.Black, bajar = Color(0xFFC62828), bajarTexto = Color.White,
+    )
+}
+
+/**
+ * Colores con significado para quien ve los colores distinto. Se eligieron simulando cada tipo de daltonismo
+ * (matrices de Machado, 2009) para que los pares que hay que distinguir sigan siendo distintos:
+ * avanzar / pedir ayuda, aviso «atento» / aviso «bájate», y cada aviso frente a una tarjeta normal.
+ * Todos los textos tienen un contraste de 4,5 : 1 o más (ver VisionColorTest).
+ *   - Rojo y verde: azul para avanzar y naranja para ayuda (paleta de Okabe e Ito); avisos amarillo y magenta.
+ *   - Azul y amarillo: verde y naranja como siempre (se distinguen bien); el aviso «atento» pasa a rosa,
+ *     porque el amarillo se confunde con el blanco de las tarjetas.
+ *   - Sin colores: grises bien separados en claridad (negro, gris medio, gris claro).
+ */
+fun coloresVision(vision: VisionColor, oscuro: Boolean, fondoIcono: Color): ColoresExtra = when (vision) {
+    VisionColor.NORMAL -> coloresExtra(TemaColor.MELOCOTON, oscuro, contraste = false).copy(fondoIcono = fondoIcono)
+    VisionColor.ROJO_VERDE -> if (oscuro) ColoresExtra(
+        Color(0xFF56B4E9), Color.Black, Color(0xFFE69F00), Color.Black, fondoIcono,
+        preparar = Color(0xFFF0E442), prepararTexto = Color.Black, bajar = Color(0xFFE07BB0), bajarTexto = Color.Black,
+    ) else ColoresExtra(
+        Color(0xFF005A9C), Color.White, Color(0xFFB35200), Color.White, fondoIcono,
+        preparar = Color(0xFFF0E442), prepararTexto = Color.Black, bajar = Color(0xFFA3195B), bajarTexto = Color.White,
+    )
+    VisionColor.AZUL_AMARILLO -> if (oscuro) ColoresExtra(
+        Color(0xFF2FA96A), Color(0xFF04140B), Color(0xFFFF9640), Color(0xFF1D0D00), fondoIcono,
+        preparar = Color(0xFFF8BBD0), prepararTexto = Color.Black, bajar = Color(0xFFFF5252), bajarTexto = Color.Black,
+    ) else ColoresExtra(
+        Color(0xFF157A46), Color.White, Color(0xFFB35200), Color.White, fondoIcono,
+        preparar = Color(0xFFF48FB1), prepararTexto = Color.Black, bajar = Color(0xFFB71C1C), bajarTexto = Color.White,
+    )
+    VisionColor.SIN_COLORES -> if (oscuro) ColoresExtra(
+        Color(0xFFF2F2F2), Color.Black, Color(0xFF8F8F8F), Color.Black, fondoIcono,
+        preparar = Color(0xFF7A7A7A), prepararTexto = Color.Black, bajar = Color(0xFFF2F2F2), bajarTexto = Color.Black,
+    ) else ColoresExtra(
+        Color(0xFF111111), Color.White, Color(0xFF6B6B6B), Color.White, fondoIcono,
+        preparar = Color(0xFFA8A8A8), prepararTexto = Color.Black, bajar = Color(0xFF111111), bajarTexto = Color.White,
     )
 }
 

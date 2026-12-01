@@ -314,7 +314,20 @@ data class Ajustes(
     val modo: ModoColor = ModoColor.SEGUN_MOVIL, // solo se cambia en Ajustes
     val celebrar: Boolean = true, // confeti al llegar al destino
     val duracionCelebracion: DuracionCelebracion = DuracionCelebracion.CORTA,
+    val visionColor: VisionColor = VisionColor.NORMAL, // colores de los avisos y botones para quien ve los colores distinto
 )
+
+/**
+ * Daltonismo: cómo ve los colores la persona. Solo cambian los colores que dicen algo (avisos amarillo y rojo,
+ * botón verde de avanzar y naranja de pedir ayuda). El tema, claro u oscuro y «Más contraste» se siguen
+ * eligiendo igual, con cualquier opción.
+ */
+enum class VisionColor(val etiqueta: String, val explicacion: String) {
+    NORMAL("Ninguno", "Los colores de siempre."),
+    ROJO_VERDE("Rojo y verde", "Para quien confunde el rojo y el verde (protanopía y deuteranopía, lo más común)."),
+    AZUL_AMARILLO("Azul y amarillo", "Para quien confunde el azul y el amarillo (tritanopía)."),
+    SIN_COLORES("Visión sin colores", "Para quien ve en grises (acromatopsia): los avisos se distinguen por lo claros u oscuros que son."),
+}
 
 /**
  * Horas en las que se suele hacer un viaje, por ejemplo «de lunes a viernes, de 7:30 a 9:30».

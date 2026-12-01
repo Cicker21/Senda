@@ -35,7 +35,7 @@ fun SendaTheme(
     val contraste = ajustes.altoContraste
     val colores = if (contraste) esquemaContraste(ajustes.tema, oscuro) else esquema(ajustes.tema, oscuro)
     BarrasDelSistema(oscuro)
-    CompositionLocalProvider(LocalExtra provides coloresExtra(ajustes.tema, oscuro, contraste)) {
+    CompositionLocalProvider(LocalExtra provides coloresExtra(ajustes.tema, oscuro, contraste, ajustes.visionColor)) {
         MaterialTheme(
             colorScheme = colores,
             typography = tipografia(ajustes.tamanoLetra.escala),
