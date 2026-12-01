@@ -55,6 +55,7 @@ import camejoreig.senda.Voz
 import camejoreig.senda.datos.Ajustes
 import camejoreig.senda.datos.Direccion
 import camejoreig.senda.datos.Icono
+import camejoreig.senda.datos.Franja
 import camejoreig.senda.datos.Indicacion
 import camejoreig.senda.datos.IconoRuta
 import camejoreig.senda.datos.Itinerario
@@ -87,7 +88,8 @@ import java.util.UUID
  *   1. Hacer un viaje   -> viaje de prueba en la línea 1 (dirección, paradas y avisos), incluido "Me he perdido"
  *                          y una indicación propia de la persona de apoyo al salir.
  *   2. Crear una ruta   -> abre «Apoyo», elige origen y destino (calle o estación), ve el itinerario,
- *                          ponle nombre y dibujo, añade indicaciones propias si hacen falta y decide si guardarla.
+ *                          ponle nombre y dibujo, añade indicaciones propias y las horas en que se suele
+ *                          hacer (las dos opcionales) y decide si guardarla.
  *   3. Letra y colores  -> abre «Apoyo» y prueba tamaño de letra, colores y contraste;
  *                          al final decide si guardarlos.
  */
@@ -357,7 +359,7 @@ private fun PracticaCrearRuta(repo: Repositorio, voz: Voz, salir: () -> Unit) {
     val ajustes = repo.ajustes ?: Ajustes()
     val extra = LocalExtra.current
     // Fases: 0 nueva ruta, 1 origen, 2 destino, 3 itinerario y guardar, 4 nombre y dibujo,
-    //        5 indicaciones propias (opcionales), 6 fin
+    //        5 indicaciones propias y horas (opcionales), 6 fin
     var fase by remember { mutableIntStateOf(0) }
     var origen by remember { mutableStateOf<Direccion?>(null) }
     var destino by remember { mutableStateOf<Direccion?>(null) }
@@ -365,6 +367,7 @@ private fun PracticaCrearRuta(repo: Repositorio, voz: Voz, salir: () -> Unit) {
     var nombre by remember { mutableStateOf("") }
     var icono by remember { mutableStateOf(IconoRuta.LUGAR) }
     var indicaciones by remember { mutableStateOf(emptyList<Indicacion>()) }
+    var franjas by remember { mutableStateOf(emptyList<Franja>()) }
     // Antes de crear: 0 abrir «Apoyo» manteniendo pulsado, 1 tocar «Crear o cambiar rutas», 2 hecho
     var entrada by remember { mutableIntStateOf(0) }
     var aviso by remember { mutableStateOf("") }
@@ -439,6 +442,7 @@ private fun PracticaCrearRuta(repo: Repositorio, voz: Voz, salir: () -> Unit) {
                 Column(Modifier.resaltado()) {
                     EditorIndicaciones(repo, momentos, indicaciones, cambiar = { indicaciones = it })
                 }
+                EditorHorario(franjas, cambiar = { franjas = it }, Modifier.resaltado())
                 BotonGrande("Listo", { fase = 6 }, fondo = extra.ok, letra = extra.okTexto)
             }
             else -> {
@@ -449,6 +453,7 @@ private fun PracticaCrearRuta(repo: Repositorio, voz: Voz, salir: () -> Unit) {
                         Ruta(
                             id = "r" + UUID.randomUUID(), nombre = nombre, origen = o, destino = d,
                             icono = icono, pasos = itinerario?.pasos().orEmpty(), indicaciones = indicaciones,
+                            franjas = franjas,
                         )
                     )
                     salir()
